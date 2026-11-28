@@ -125,6 +125,25 @@ describe.skipIf(runtime === null)("WPE engine", () => {
     await page.close();
   });
 
+  test("a page opened after another starts with empty storage, its own viewport and its own color scheme", async () => {
+    const html = `<div id="status" style="position:fixed;left:400px;top:10px;width:220px">status:</div><script>
+      document.getElementById("status").textContent = "status:" + (localStorage.getItem("visited") ?? "fresh") + " "
+        + innerWidth + " " + (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      localStorage.setItem("visited", "seen");
+    </script>`;
+    const first = await engine.openPage({ artifact: { html: encoder.encode(html) }, viewport: VIEWPORT });
+
+    expect(await statusOf(first)).toBe("fresh 640 light");
+    await first.close();
+    // long enough for the helper to have a started web process ready for the next page
+    await Bun.sleep(400);
+    const second = await engine.openPage({ artifact: { html: encoder.encode(html) }, viewport: { ...VIEWPORT, width: 700 }, colorScheme: "dark" });
+
+    expect(await statusOf(second)).toBe("fresh 700 dark");
+    expect(pngSize(await second.capture())).toEqual({ width: 700, height: 400 });
+    await second.close();
+  });
+
   test("page script cannot reach the network or open a window", async () => {
     const hostile = `<div id="status" style="position:fixed;left:400px;top:10px">status:pending</div><script>
       const opened = window.open("https://example.com/") ? "opened" : "no window";

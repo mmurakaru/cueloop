@@ -678,6 +678,8 @@ static void page_destroy(Page *page)
     g_free(page);
 }
 
+static void schedule_spare_page(void);
+
 static void page_reply_open(Page *page, const char *error)
 {
     TRACE("page %ld open reply %s", (long)page->id, error ? error : "ok");
@@ -694,6 +696,7 @@ static void page_reply_open(Page *page, const char *error)
         g_hash_table_remove(pages_by_id, &page->id);
         return;
     }
+    schedule_spare_page();
     g_autoptr(JsonBuilder) builder = begin_reply(request_id, TRUE);
     json_builder_set_member_name(builder, "page");
     json_builder_add_int_value(builder, page->id);
@@ -721,6 +724,9 @@ static void page_load_changed(WebKitWebView *web_view, WebKitLoadEvent load_even
 
 static gboolean page_load_failed(WebKitWebView *web_view, WebKitLoadEvent load_event, char *failing_uri, GError *error, Page *page)
 {
+    /* the spare page's empty document, replaced by the artifact */
+    if (error && g_error_matches(error, WEBKIT_NETWORK_ERROR, WEBKIT_NETWORK_ERROR_CANCELLED))
+        return FALSE;
     if (!page->loaded && g_strcmp0(failing_uri, ARTIFACT_URL) == 0)
         page_reply_open(page, error ? error->message : "load failed");
     return FALSE;
@@ -916,6 +922,38 @@ static Page *create_page(int width, int height, double scale)
     return page;
 }
 
+/*
+ * A spare page: a web view with its own ephemeral session whose web process
+ * has already started (WebKit's sandbox setup and process launch are most of
+ * an open). It holds an empty document at the artifact URL, so loading the
+ * artifact is a same-site navigation that keeps that process. Nothing but the
+ * empty document has run in it. CUELOOP_WPE_PREWARM=0 turns it off.
+ */
+static Page *spare_page;
+static guint spare_page_timer;
+static gboolean prewarm_enabled = TRUE;
+
+#define SPARE_PAGE_DELAY_MS 0
+
+static gboolean create_spare_page(gpointer user_data)
+{
+    spare_page_timer = 0;
+    if (spare_page || !prewarm_enabled)
+        return G_SOURCE_REMOVE;
+    spare_page = create_page(800, 600, 1);
+    g_autoptr(GBytes) empty_document = g_bytes_new_static("<!doctype html>", 15);
+    webkit_web_view_load_bytes(spare_page->web_view, empty_document, "text/html", "UTF-8", ARTIFACT_URL);
+    TRACE("spare page started");
+    return G_SOURCE_REMOVE;
+}
+
+/* after the page that used the last spare has loaded and drawn, so the two do not compete */
+static void schedule_spare_page(void)
+{
+    if (prewarm_enabled && !spare_page && !spare_page_timer)
+        spare_page_timer = g_timeout_add(SPARE_PAGE_DELAY_MS, create_spare_page, NULL);
+}
+
 static void open_page(gint64 request_id, JsonObject *command, GBytes *html)
 {
     static gint64 next_page_id = 1;
@@ -926,7 +964,15 @@ static void open_page(gint64 request_id, JsonObject *command, GBytes *html)
 
     wpe_settings_set_boolean(wpe_display_get_settings(capture_display), WPE_SETTING_DARK_MODE, g_strcmp0(color_scheme, "dark") == 0, WPE_SETTINGS_SOURCE_APPLICATION, NULL);
 
-    Page *page = create_page(width, height, scale);
+    Page *page = g_steal_pointer(&spare_page);
+
+    if (page) {
+        WPEToplevel *toplevel = wpe_view_get_toplevel(page->view);
+        wpe_toplevel_scale_changed(toplevel, scale);
+        wpe_toplevel_resize(toplevel, width, height);
+        TRACE("open uses the spare page");
+    } else
+        page = create_page(width, height, scale);
 
     page->id = next_page_id++;
     page->open_request_id = request_id;
@@ -1367,11 +1413,18 @@ int main(int argc, char **argv)
         send_message(builder, NULL, 0);
     }
 
+    if (g_strcmp0(g_getenv("CUELOOP_WPE_PREWARM"), "0") == 0)
+        prewarm_enabled = FALSE;
+    schedule_spare_page();
+
     GIOChannel *channel = g_io_channel_unix_new(STDIN_FILENO);
     g_io_add_watch(channel, G_IO_IN | G_IO_HUP | G_IO_ERR, stdin_ready, NULL);
     g_main_loop_run(main_loop);
 
     g_hash_table_destroy(pages_by_id);
+    if (spare_page_timer)
+        g_source_remove(spare_page_timer);
+    g_clear_pointer(&spare_page, page_destroy);
     g_clear_object(&web_context);
     g_clear_object(&capture_display);
     if (!state_directory) {
