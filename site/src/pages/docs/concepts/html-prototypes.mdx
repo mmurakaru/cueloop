@@ -25,8 +25,9 @@ cueloop prototype Checkout.html
 ```
 
 The pixel view needs a terminal that shows images, such as Kitty or Ghostty, and
-an installed Chrome or Chromium. Without the setting, the Markdown review is
-unchanged.
+a browser engine: WPE WebKit on Linux, or an installed Chrome or Chromium (see
+[Rendering engine](#rendering-engine)). Without the setting, the Markdown review
+is unchanged.
 
 ## Comment on an element
 
@@ -92,8 +93,55 @@ shows the current mode. Press `esc` to return to commenting.
 
 ## What the page can do
 
-The page runs in your installed Chrome with its sandbox on. It is rendered from
+The page runs in the rendering engine with its sandbox on. It is rendered from
 the Thread's copy of the HTML, not from the file on disk, and it has no network
 access. Images, fonts, and scripts must be inline in the file. The page cannot
 open new windows, download files, or ask for permissions such as the camera or
 location. A session closes after two hours.
+
+## Rendering engine
+
+cueloop renders the page with one of two engines. Both keep the page sandboxed
+and offline.
+
+<figure>
+  <img
+    src="/landing/browser-engines-signup-1316.webp"
+    srcset="/landing/browser-engines-signup-658.webp 658w, /landing/browser-engines-signup-1316.webp 1316w"
+    sizes="(max-width: 800px) 100vw, 760px"
+    width="1316"
+    height="678"
+    loading="lazy"
+    alt="The same signup form prototype rendered by Chrome on the left and WPE WebKit on the right"
+  />
+  <figcaption>The same prototype rendered by Chrome (left) and WPE WebKit (right).</figcaption>
+</figure>
+
+|                                    | Chrome          | WPE WebKit |
+| ---------------------------------- | --------------- | ---------- |
+| Platforms                          | macOS and Linux | Linux      |
+| First page open                    | 105 ms          | 53 ms      |
+| Later page open                    | 85 ms           | 54 ms      |
+| Cold start to first frame          | 430 ms          | 331 ms     |
+| Memory, idle                       | 270 MiB         | 201 MiB    |
+| Memory, after pages open and close | 280 MiB         | 279 MiB    |
+| CPU while scrolling, of one core   | 31%             | 48%        |
+
+Medians of 10 runs per engine on one 8-core Linux machine, with Chrome 156 and
+WPE WebKit 2.54. Memory is the proportional set size of the engine's processes.
+
+On Linux, cueloop uses WPE WebKit when it can start and falls back to Chrome.
+macOS uses Chrome. To pick one, set `CUELOOP_BROWSER_ENGINE=chrome` or
+`CUELOOP_BROWSER_ENGINE=wpe`.
+
+WPE WebKit needs version 2.54 or newer with its development files, bubblewrap,
+and a C compiler, because cueloop builds a small helper against it on first use.
+Debian testing ships it; on older releases cueloop uses Chrome. On Debian:
+
+```bash
+sudo apt install libwpewebkit-2.0-dev bubblewrap xdg-dbus-proxy gcc pkg-config \
+  libjson-glib-dev libcairo2-dev libpng-dev
+```
+
+The engine also needs unprivileged user namespaces, which some distributions
+restrict.

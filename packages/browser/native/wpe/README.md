@@ -1,8 +1,37 @@
-# WPE adapter runtime (experimental, Linux only)
+# WPE adapter (Linux)
 
 The WPE adapter (`@cueloop/browser/wpe`) renders HTML artifacts with WPE WebKit
-2.54 through the WPEPlatform API. It is a spike for ADR 0019's Linux gateway
-question and is off unless `CUELOOP_BROWSER_ENGINE=wpe` is set.
+2.54 or newer through the WPEPlatform API. On Linux, cueloop uses it for HTML
+prototypes when it starts, and falls back to installed Chrome when it does not;
+`CUELOOP_BROWSER_ENGINE=chrome` or `=wpe` picks one engine.
+
+## Runtime
+
+The adapter looks for WebKit in this order:
+
+1. A runtime root at `CUELOOP_WPE_RUNTIME` (default
+   `~/.local/cueloop-wpe-runtime`), made by `setup-runtime.sh`: a separate
+   Debian sid root with WPE WebKit 2.54.3 and a prebuilt helper, about 1.2 GB.
+   For hosts whose distribution ships an older WebKit. Optional.
+2. The system's WPE WebKit, when `pkg-config` finds `wpe-webkit-2.0` at 2.54 or
+   newer with `wpe-platform-2.0`, `json-glib-1.0`, `cairo` and `libpng`. The
+   helper is compiled with `cc` on first launch (a few seconds) into
+   `~/.cache/cueloop/wpe-helper/<hash>/`, keyed by the helper source and the
+   WebKit version, so an upgrade rebuilds it.
+
+Neither found, or the helper fails to build or start: the engine reports
+`WpeUnavailableError` and cueloop uses Chrome.
+
+On Debian testing or unstable (WPE WebKit 2.54.3):
+
+```sh
+sudo apt install libwpewebkit-2.0-dev bubblewrap xdg-dbus-proxy gcc pkg-config \
+  libjson-glib-dev libcairo2-dev libpng-dev
+```
+
+Other distributions with WPE WebKit 2.54 work the same way when their package
+ships the `wpe-platform-2.0` pkg-config module. Unprivileged user namespaces
+must be allowed for bubblewrap.
 
 ## Pieces
 
@@ -13,21 +42,22 @@ question and is off unless `CUELOOP_BROWSER_ENGINE=wpe` is set.
   - a capture view whose `render_buffer` copies only the damaged rows of each
     SHM buffer into a retained frame and reports every frame and its damage;
   - a toplevel that resizes its views and stays active.
-  It speaks line-delimited JSON with optional raw payloads on stdin/stdout.
-  A capture whose frame has not changed reuses the last PNG; new frames are
-  encoded with libpng (unfiltered rows, deflate level 6).
-- `Containerfile` and `setup-runtime.sh` - build a Debian sid root with WPE
-  WebKit 2.54.3, export it to `~/.local/cueloop-wpe-runtime/rootfs`, build the
-  helper inside it, and build a font cache for the host fonts.
-- `build-helper.sh` - rebuild only the helper.
+    It speaks line-delimited JSON with optional raw payloads on stdin/stdout.
+    A capture whose frame has not changed reuses the last PNG; new frames are
+    encoded with libpng (unfiltered rows, deflate level 6).
+- `Containerfile` and `setup-runtime.sh` - build the optional runtime root,
+  the helper inside it, and a font cache for the host fonts.
+- `build-helper.sh` - rebuild only the runtime root's helper.
 
 ## Isolation
 
 `launchWpeEngine()` starts the helper with bubblewrap:
 
-- the runtime root is mounted read-only, with fresh user, PID, IPC, UTS,
-  cgroup and network namespaces, so the engine has no network at all and the
-  artifact arrives over a pipe;
+- `/usr` and the few host files WebKit reads (loader cache, fonts) are
+  mounted read-only, or the runtime root in their place, with fresh user, PID,
+  IPC, UTS, cgroup and network namespaces, an empty home and a cleared
+  environment, so the engine has no network at all and the artifact arrives
+  over a pipe;
 - WebKit's own bubblewrap and seccomp sandbox stays on around every web process;
 - inside the page, a content filter blocks every request except the artifact,
   a dead proxy catches anything that passes it, each page has its own
@@ -77,9 +107,10 @@ page open; `CUELOOP_WPE_PREWARM=0` turns it off.
 - `CUELOOP_WPE_PREWARM=0` - no spare page (see Page open).
 - `CUELOOP_WPE_TRACE=1` - timing on stderr.
 
-## Set up
+## Set up for development
 
 ```sh
-packages/browser/native/wpe/setup-runtime.sh   # podman + bubblewrap, about 1.2 GB
+bun test packages/browser/src/wpe                         # skips when no runtime is found
 CUELOOP_BROWSER_ENGINE=wpe bun run packages/cli/src/main.ts
+packages/browser/native/wpe/setup-runtime.sh             # optional runtime root: podman + bubblewrap
 ```
