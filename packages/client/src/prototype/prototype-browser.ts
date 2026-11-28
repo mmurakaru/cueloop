@@ -61,7 +61,10 @@ export function cssBoxToCell(box: CssRect, image: ImageCells, viewport: Prototyp
     column: image.x + Math.floor(box.x * scaleColumn),
     row: image.y + Math.floor(box.y * scaleRow),
     // the cells the box touches, so a card placed after it never overlaps its last row
-    columns: Math.max(1, Math.ceil((box.x + box.width) * scaleColumn) - Math.floor(box.x * scaleColumn)),
+    columns: Math.max(
+      1,
+      Math.ceil((box.x + box.width) * scaleColumn) - Math.floor(box.x * scaleColumn),
+    ),
     rows: Math.max(1, Math.ceil((box.y + box.height) * scaleRow) - Math.floor(box.y * scaleRow)),
   };
 }
@@ -84,12 +87,16 @@ export function composerPlacement(
   element: RegionCellBox,
   region: { columns: number; rows: number },
   composer: { columns: number; rows: number },
-): { left: number; top: number } {
+) {
   const below = element.row + element.rows;
   const above = element.row - composer.rows;
   const lastTop = Math.max(0, region.rows - composer.rows);
-  const top = below <= lastTop ? below : above >= 0 ? above : Math.min(Math.max(0, element.row), lastTop);
-  const left = Math.min(Math.max(0, element.column), Math.max(0, region.columns - composer.columns));
+  const top =
+    below <= lastTop ? below : above >= 0 ? above : Math.min(Math.max(0, element.row), lastTop);
+  const left = Math.min(
+    Math.max(0, element.column),
+    Math.max(0, region.columns - composer.columns),
+  );
 
   return { left, top };
 }

@@ -19,10 +19,6 @@ export function targetAtScript(x: number, y: number) {
   ]);
   const isNamed = (element: Element): boolean =>
     element.classList.length > 0 || SEMANTIC.has(element.tagName);
-  const hasOwnText = (element: Element): boolean =>
-    [...element.childNodes].some(
-      (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "",
-    );
   // a card wraps several children and a row or badge carries its own label:
   // climb to the nearest named element that is either, else the nearest named
   // ancestor, else the clicked leaf
@@ -32,7 +28,11 @@ export function targetAtScript(x: number, y: number) {
 
     while (current && current !== document.body) {
       if (isNamed(current)) {
-        if (current.childElementCount > 1 || hasOwnText(current)) return current;
+        const ownLabel = [...current.childNodes].some(
+          (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "",
+        );
+
+        if (current.childElementCount > 1 || ownLabel) return current;
 
         namedFallback = namedFallback ?? current;
       }

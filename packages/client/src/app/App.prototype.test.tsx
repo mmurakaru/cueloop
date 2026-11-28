@@ -203,7 +203,11 @@ describe("prototype review", () => {
     // Arrange - a second Thread in the list that enter would otherwise open
     server.core.sessionCreate({
       workspace: { repoRoot: "/repo", branch: "main" },
-      artifact: { type: "plan", content: "# Other plan\n\nOTHER PLAN BODY", meta: { title: "Other plan" } },
+      artifact: {
+        type: "plan",
+        content: "# Other plan\n\nOTHER PLAN BODY",
+        meta: { title: "Other plan" },
+      },
     });
     const setup = await renderApp();
 
@@ -222,11 +226,9 @@ describe("prototype review", () => {
     await settle(setup);
 
     // Assert - the page got both keys, and the prototype is still the open, interactive Thread
-    expect(pageInputs("key-down").map((input) => (input.type === "key-down" ? input.key : ""))).toEqual([
-      "Tab",
-      "ArrowDown",
-      "Enter",
-    ]);
+    expect(
+      pageInputs("key-down").map((input) => (input.type === "key-down" ? input.key : "")),
+    ).toEqual(["Tab", "ArrowDown", "Enter"]);
     expect(setup.captureCharFrame()).toContain("esc to annotate");
     expect(setup.captureCharFrame()).not.toContain("OTHER PLAN BODY");
   });
