@@ -8,6 +8,7 @@ import {
   cssBoxToCell,
   imageCellToCss,
   openPrototypeSession,
+  prototypeBrowserEngineChoice,
   setPrototypeBrowserEngineForTest,
 } from "./prototype-browser";
 
@@ -129,6 +130,19 @@ describe("cssBoxToCell", () => {
 
     expect(cell.columns).toBe(1);
     expect(cell.rows).toBe(1);
+  });
+});
+
+describe("prototypeBrowserEngineChoice", () => {
+  test("Linux prefers WPE and falls back to Chrome, other platforms use Chrome", () => {
+    expect(prototypeBrowserEngineChoice("linux", undefined)).toBe("wpe-with-chrome-fallback");
+    expect(prototypeBrowserEngineChoice("darwin", undefined)).toBe("chrome");
+  });
+
+  test("CUELOOP_BROWSER_ENGINE picks one engine on any platform, and an unknown value is ignored", () => {
+    expect(prototypeBrowserEngineChoice("linux", "chrome")).toBe("chrome");
+    expect(prototypeBrowserEngineChoice("darwin", "wpe")).toBe("wpe");
+    expect(prototypeBrowserEngineChoice("darwin", "firefox")).toBe("chrome");
   });
 });
 

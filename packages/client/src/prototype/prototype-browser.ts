@@ -119,15 +119,33 @@ export type PrototypeElement = BrowserTarget;
 let engineOverride: BrowserEngineLauncher | null = null;
 let sharedBrowser: Browser | null = null;
 
+export type PrototypeBrowserEngineChoice = "chrome" | "wpe" | "wpe-with-chrome-fallback";
+
 /**
- * The engine HTML prototypes render with: installed Chrome, or with
- * CUELOOP_BROWSER_ENGINE=wpe the experimental Linux-only WPE WebKit adapter.
+ * `CUELOOP_BROWSER_ENGINE=chrome|wpe` picks the engine. Otherwise Linux
+ * prefers WPE WebKit and falls back to installed Chrome when no WPE runtime
+ * starts; every other platform uses Chrome.
  */
+export function prototypeBrowserEngineChoice(
+  platform: NodeJS.Platform,
+  requestedEngine: string | undefined,
+): PrototypeBrowserEngineChoice {
+  if (requestedEngine === "chrome" || requestedEngine === "wpe") return requestedEngine;
+
+  return platform === "linux" ? "wpe-with-chrome-fallback" : "chrome";
+}
+
 async function launchInstalledEngine() {
-  if (process.env.CUELOOP_BROWSER_ENGINE === "wpe") {
+  const choice = prototypeBrowserEngineChoice(process.platform, process.env.CUELOOP_BROWSER_ENGINE);
+
+  if (choice !== "chrome") {
     const { launchWpeEngine } = await import("@cueloop/browser/wpe");
 
-    return launchWpeEngine();
+    try {
+      return await launchWpeEngine();
+    } catch (error) {
+      if (choice === "wpe") throw error;
+    }
   }
 
   const { launchChromeEngine } = await import("@cueloop/browser/chrome");
