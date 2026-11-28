@@ -60,8 +60,9 @@ export function cssBoxToCell(box: CssRect, image: ImageCells, viewport: Prototyp
   return {
     column: image.x + Math.floor(box.x * scaleColumn),
     row: image.y + Math.floor(box.y * scaleRow),
-    columns: Math.max(1, Math.round(box.width * scaleColumn)),
-    rows: Math.max(1, Math.round(box.height * scaleRow)),
+    // the cells the box touches, so a card placed after it never overlaps its last row
+    columns: Math.max(1, Math.ceil((box.x + box.width) * scaleColumn) - Math.floor(box.x * scaleColumn)),
+    rows: Math.max(1, Math.ceil((box.y + box.height) * scaleRow) - Math.floor(box.y * scaleRow)),
   };
 }
 

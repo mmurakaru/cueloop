@@ -91,6 +91,18 @@ describe("imageCellToCss", () => {
 });
 
 describe("cssBoxToCell", () => {
+  test("a rect that ends partway into a cell still covers that cell", () => {
+    // Arrange - rows are 18 CSS px tall here; this rect spans y 10..50
+    const box = { x: 0, y: 10, width: 100, height: 40 };
+
+    // Act
+    const cell = cssBoxToCell(box, IMAGE, VIEWPORT);
+
+    // Assert - it touches rows 0, 1 and 2 of the image (cell rows 1..3)
+    expect(cell.row).toBe(1);
+    expect(cell.rows).toBe(3);
+  });
+
   test("maps a viewport rect back to the image cells covering it", () => {
     // Arrange - a rect covering the right half, lower half of the page
     const box = { x: 640, y: 360, width: 320, height: 180 };
