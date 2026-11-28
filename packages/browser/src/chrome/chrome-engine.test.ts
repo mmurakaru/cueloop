@@ -439,12 +439,24 @@ describe.skipIf(!chromeExecutable)("installed Chrome adapter", () => {
 
     try {
       await hung.open({ html: encoder.encode("<p>hung</p>") }, { viewport: VIEWPORT });
-      ownPids = engineProcessTree()
-        .map((entry) => entry.pid)
-        .filter((pid) => !pidsBefore.has(pid));
-      const mainPid = processTable().find(
-        (entry) => ownPids.includes(entry.pid) && !ownPids.includes(entry.parentPid),
+      // only this browser's tree: the shared browser from earlier tests may start helpers meanwhile
+      const mainPid = engineProcessTree().find(
+        (entry) => entry.parentPid === process.pid && !pidsBefore.has(entry.pid),
       )!.pid;
+      const table = processTable();
+      const ownTree = new Set([mainPid]);
+      let grew = true;
+
+      while (grew) {
+        const children = table.filter(
+          (entry) => ownTree.has(entry.parentPid) && !ownTree.has(entry.pid),
+        );
+
+        for (const child of children) ownTree.add(child.pid);
+        grew = children.length > 0;
+      }
+
+      ownPids = [...ownTree];
 
       process.kill(mainPid, "SIGSTOP");
 
