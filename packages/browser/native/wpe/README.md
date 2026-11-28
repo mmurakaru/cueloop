@@ -34,6 +34,18 @@ question and is off unless `CUELOOP_BROWSER_ENGINE=wpe` is set.
   ephemeral session, popups, downloads, permissions and dialogs are refused,
   and navigation away from the artifact is ignored.
 
+## Page open
+
+Starting a web process (WebKit's sandbox setup and process launch) is most of
+the cost of opening a page, so the helper keeps one spare page ready: a hidden
+web view with its own ephemeral session and a started web process, holding an
+empty document at the artifact URL. Opening a page loads the artifact into it,
+a same-site navigation that keeps that process, and starts the next spare
+while the page loads. Nothing but the empty document has run in a spare, and
+each page still gets a fresh session and web process. Launch resolves once the
+first spare is ready (capped at 2 s). The spare costs about 45 MiB PSS with a
+page open; `CUELOOP_WPE_PREWARM=0` turns it off.
+
 ## Input
 
 - Pointer, wheel and key events go to the view as WPEPlatform events; text
@@ -62,6 +74,7 @@ question and is off unless `CUELOOP_BROWSER_ENGINE=wpe` is set.
   filter mask.
 - `CUELOOP_WPE_FEATURES="Identifier=1,Identifier=0"` and
   `CUELOOP_WPE_LIST_FEATURES=1` - WebKit feature flags, for experiments.
+- `CUELOOP_WPE_PREWARM=0` - no spare page (see Page open).
 - `CUELOOP_WPE_TRACE=1` - timing on stderr.
 
 ## Set up
