@@ -1,0 +1,99 @@
+---
+layout: ../../../layouts/DocsLayout.astro
+title: Review HTML prototypes
+eyebrow: Docs · Use cueloop
+lede: Render an HTML mockup inside the terminal, click an element to comment on it, and use the page before you comment.
+prev: { title: "Review diffs", href: "/docs/concepts/diffs/" }
+next: { title: "Share a Thread", href: "/docs/sharing/" }
+---
+
+A prototype is a Markdown design document by default. Comments attach to its
+text, and it works in every terminal.
+
+The pixel view is an experimental mode for an HTML prototype. It renders the
+page and shows it in the content region. Turn it on in your configuration:
+
+```toml
+[experimental]
+prototype_pixels = true
+```
+
+Then pass an `.html` file:
+
+```bash
+cueloop prototype Checkout.html
+```
+
+The pixel view needs a terminal that shows images, such as Kitty or Ghostty, and
+an installed Chrome or Chromium. Without the setting, the Markdown review is
+unchanged.
+
+## Comment on an element
+
+Click an element in the page. The comment card opens next to it, and the comment
+is saved against that element's selector and text.
+
+<figure>
+  <img
+    src="/landing/browser-dashboard-annotate-1504.webp"
+    srcset="/landing/browser-dashboard-annotate-752.webp 752w, /landing/browser-dashboard-annotate-1504.webp 1504w"
+    sizes="(max-width: 800px) 100vw, 760px"
+    width="1504"
+    height="926"
+    loading="lazy"
+    alt="A dashboard prototype in cueloop with a comment card open on the failing Refund webhooks badge"
+  />
+  <figcaption>Click the failing badge to open a comment card on that element.</figcaption>
+</figure>
+
+## Use the page
+
+Press `i` to interact. Clicks, hover, scrolling, and typing go to the page, so
+you can fill a form or open a menu before you comment. The hint in the corner
+shows the current mode. Press `esc` to return to commenting.
+
+<figure>
+  <img
+    src="/landing/browser-form-interact-1504.webp"
+    srcset="/landing/browser-form-interact-752.webp 752w, /landing/browser-form-interact-1504.webp 1504w"
+    sizes="(max-width: 800px) 100vw, 760px"
+    width="1504"
+    height="926"
+    loading="lazy"
+    alt="A signup form prototype in cueloop with a name and email typed in and the email field focused"
+  />
+  <figcaption>
+    In interact mode, typing goes to the focused field and the page validates it.
+  </figcaption>
+</figure>
+
+<figure>
+  <img
+    src="/landing/browser-pricing-interact-1504.webp"
+    srcset="/landing/browser-pricing-interact-752.webp 752w, /landing/browser-pricing-interact-1504.webp 1504w"
+    sizes="(max-width: 800px) 100vw, 760px"
+    width="1504"
+    height="926"
+    loading="lazy"
+    alt="A pricing prototype in cueloop switched to yearly prices, with the pointer hovering the Org card"
+  />
+  <figcaption>
+    A click switches to yearly prices, and hovering lifts the card under the pointer.
+  </figcaption>
+</figure>
+
+| Input        | Commenting (default)        | Interacting (`i`)    |
+| ------------ | --------------------------- | -------------------- |
+| click        | comment on the element      | click the page       |
+| mouse move   | nothing                     | hover the page       |
+| scroll wheel | scroll the page             | scroll the page      |
+| typing       | types into the open comment | types into the page  |
+| `esc`        | close the comment card      | return to commenting |
+
+## What the page can do
+
+The page runs in your installed Chrome with its sandbox on. It is rendered from
+the Thread's copy of the HTML, not from the file on disk, and it has no network
+access. Images, fonts, and scripts must be inline in the file. The page cannot
+open new windows, download files, or ask for permissions such as the camera or
+location. A session closes after two hours.
