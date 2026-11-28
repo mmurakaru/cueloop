@@ -30,7 +30,7 @@ import {
 type PuppeteerModule = typeof import("puppeteer-core");
 type PuppeteerBrowser = Awaited<ReturnType<PuppeteerModule["default"]["launch"]>>;
 type PuppeteerPage = Awaited<ReturnType<PuppeteerBrowser["newPage"]>>;
-type CdpSession = Awaited<ReturnType<PuppeteerPage["createCDPSession"]>>;
+type DevToolsSession = Awaited<ReturnType<PuppeteerPage["createCDPSession"]>>;
 type KeyInput = Parameters<PuppeteerPage["keyboard"]["down"]>[0];
 type BridgeArgument = number | string;
 /** A self-contained function serialized into the page's isolated world. */
@@ -62,7 +62,7 @@ function heldModifierKeys(modifiers: KeyModifiers | undefined): KeyInput[] {
  * to resolve, so traffic interception does not see, such as WebSockets, has
  * nowhere to go either.
  */
-const CHROME_ARGS = [
+const CHROME_COMMAND_LINE_FLAGS = [
   "--hide-scrollbars",
   "--force-color-profile=srgb",
   "--block-new-web-contents",
@@ -238,7 +238,7 @@ export async function launchChromeEngine(
       executablePath,
       headless: true,
       userDataDir: profileDirectory,
-      args: CHROME_ARGS,
+      args: CHROME_COMMAND_LINE_FLAGS,
       // the owner's shutdown path closes the engine; puppeteer's own signal
       // handlers would race it with a second, unbounded close
       handleSIGINT: false,
@@ -259,7 +259,7 @@ export async function launchChromeEngine(
 
 class ChromeEngine implements BrowserEngine {
   private closing: Promise<void> | null = null;
-  private browserCdp: Promise<CdpSession> | null = null;
+  private browserDevToolsSession: Promise<DevToolsSession> | null = null;
 
   constructor(
     private readonly browser: PuppeteerBrowser,
@@ -287,7 +287,7 @@ class ChromeEngine implements BrowserEngine {
           void target.page().then((popup) => popup?.close());
         }
       });
-      const cdp = await page.createCDPSession();
+      const devToolsSession = await page.createCDPSession();
 
       await page.setRequestInterception(true);
       page.on("request", (request) => {
@@ -306,7 +306,7 @@ class ChromeEngine implements BrowserEngine {
         { name: "prefers-color-scheme", value: options.colorScheme ?? "light" },
       ]);
       await page.goto(ARTIFACT_URL, { waitUntil: "load", timeout: LOAD_TIMEOUT_MS });
-      const chromePage = new ChromePage(page, cdp, () =>
+      const chromePage = new ChromePage(page, devToolsSession, () =>
         withinDeadline(context.close(), this.closeTimeoutMs),
       );
 
@@ -322,14 +322,17 @@ class ChromeEngine implements BrowserEngine {
   private async lockDownContext(browserContextId: string | undefined): Promise<void> {
     // permission and download overrides last only as long as the session that
     // set them, so one browser-level session stays attached for the engine's life
-    this.browserCdp ??= this.browser.target().createCDPSession();
-    const cdp = await this.browserCdp;
+    this.browserDevToolsSession ??= this.browser.target().createCDPSession();
+    const devToolsSession = await this.browserDevToolsSession;
 
-    await cdp.send("Browser.setDownloadBehavior", { behavior: "deny", browserContextId });
+    await devToolsSession.send("Browser.setDownloadBehavior", {
+      behavior: "deny",
+      browserContextId,
+    });
     await Promise.all(
       DENIED_PERMISSIONS.map(async (name) => {
         try {
-          await cdp.send("Browser.setPermission", {
+          await devToolsSession.send("Browser.setPermission", {
             permission: { name },
             setting: "denied",
             origin: ARTIFACT_ORIGIN,
@@ -373,7 +376,7 @@ class ChromePage implements EnginePage {
 
   constructor(
     private readonly page: PuppeteerPage,
-    private readonly cdp: CdpSession,
+    private readonly devToolsSession: DevToolsSession,
     private readonly closeContext: () => Promise<void>,
   ) {}
 
@@ -438,21 +441,25 @@ class ChromePage implements EnginePage {
   }
 
   /** Run a serialized bridge function for its effect on the page. */
-  async runInBridge(script: BridgeScript, ...args: BridgeArgument[]): Promise<void> {
-    await this.callBridge(script, args, true);
+  async runInBridge(script: BridgeScript, ...scriptArguments: BridgeArgument[]): Promise<void> {
+    await this.callBridge(script, scriptArguments, true);
   }
 
   /** Call a serialized bridge function in a fresh isolated world of the main frame. */
-  private async callBridge(script: BridgeScript, args: BridgeArgument[], returnByValue: boolean) {
-    const { frameTree } = await this.cdp.send("Page.getFrameTree");
-    const { executionContextId } = await this.cdp.send("Page.createIsolatedWorld", {
+  private async callBridge(
+    script: BridgeScript,
+    scriptArguments: BridgeArgument[],
+    returnByValue: boolean,
+  ) {
+    const { frameTree } = await this.devToolsSession.send("Page.getFrameTree");
+    const { executionContextId } = await this.devToolsSession.send("Page.createIsolatedWorld", {
       frameId: frameTree.frame.id,
       worldName: DOM_BRIDGE_WORLD,
     });
-    const { result, exceptionDetails } = await this.cdp.send("Runtime.callFunctionOn", {
+    const { result, exceptionDetails } = await this.devToolsSession.send("Runtime.callFunctionOn", {
       functionDeclaration: script.toString(),
       executionContextId,
-      arguments: args.map((value) => ({ value })),
+      arguments: scriptArguments.map((value) => ({ value })),
       returnByValue,
       awaitPromise: true,
     });
@@ -477,14 +484,16 @@ class ChromePage implements EnginePage {
     if (!parked) return;
 
     this.parkedFocus = null;
-    await this.cdp
+    await this.devToolsSession
       .send("Runtime.callFunctionOn", {
         objectId: parked,
         functionDeclaration: restoreFocusScript.toString(),
         arguments: [{ objectId: parked }],
       })
       .catch(() => undefined);
-    await this.cdp.send("Runtime.releaseObject", { objectId: parked }).catch(() => undefined);
+    await this.devToolsSession
+      .send("Runtime.releaseObject", { objectId: parked })
+      .catch(() => undefined);
   }
 
   async close(): Promise<void> {

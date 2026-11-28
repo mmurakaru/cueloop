@@ -25,7 +25,7 @@ let browser: Browser;
 interface ProcessEntry {
   pid: number;
   parentPid: number;
-  args: string;
+  commandLine: string;
 }
 
 function processTable(): ProcessEntry[] {
@@ -35,14 +35,18 @@ function processTable(): ProcessEntry[] {
     .split("\n")
     .map((line) => line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/))
     .filter((match) => match !== null)
-    .map((match) => ({ pid: Number(match[1]), parentPid: Number(match[2]), args: match[3]! }));
+    .map((match) => ({
+      pid: Number(match[1]),
+      parentPid: Number(match[2]),
+      commandLine: match[3]!,
+    }));
 }
 
 /** Every process descended from a browser launched on a cueloop profile directory. */
 function engineProcessTree(): ProcessEntry[] {
   const table = processTable();
   const tree = table.filter((entry) =>
-    entry.args.includes("--user-data-dir=" + tmpProfilePrefix()),
+    entry.commandLine.includes("--user-data-dir=" + tmpProfilePrefix()),
   );
   let grew = true;
 
@@ -345,12 +349,12 @@ describe.skipIf(!chromeExecutable)("installed Chrome adapter", () => {
     try {
       // Act
       const tree = engineProcessTree();
-      const renderers = tree.filter((entry) => entry.args.includes("--type=renderer"));
+      const renderers = tree.filter((entry) => entry.commandLine.includes("--type=renderer"));
 
       // Assert - nothing was told to drop the sandbox, and on Linux each
       // renderer is confined by a seccomp-bpf filter
       expect(renderers.length).toBeGreaterThan(0);
-      expect(tree.filter((entry) => entry.args.includes("--no-sandbox"))).toEqual([]);
+      expect(tree.filter((entry) => entry.commandLine.includes("--no-sandbox"))).toEqual([]);
 
       if (process.platform === "linux") {
         const statuses = await Promise.all(
