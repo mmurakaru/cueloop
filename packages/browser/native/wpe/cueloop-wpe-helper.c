@@ -17,6 +17,44 @@
 #include <cairo.h>
 #include <png.h>
 
+/*
+ * A <select> whose page sets its background or border is drawn by WebKit as a
+ * "menulist-button": the page's box plus a drop-down arrow. WebKit's Adwaita
+ * theme draws that part with MenuListAdwaita, which paints a full themed
+ * button over the page's background and border (MenuListAdwaita::draw calls
+ * ButtonControlAdwaita::drawButton for both parts). This script finds those
+ * selects the way WebKit does - computed background or border differs from an
+ * unstyled select in the same document, measured at document start before any
+ * page script - turns their native appearance off and draws the arrow as a
+ * background layer in the select's text color. The marker lives in the
+ * isolated world; the inline style is the one change the page can see.
+ */
+#define AUTHOR_STYLED_SELECT_SCRIPT \
+    "(()=>{" \
+    "const keys=['backgroundColor','backgroundImage','borderTopWidth','borderRightWidth','borderBottomWidth','borderLeftWidth'," \
+    "'borderTopStyle','borderTopColor','borderRightColor','borderBottomColor','borderLeftColor','borderTopLeftRadius'];" \
+    "const measure=()=>{const root=document.documentElement;if(!root)return null;" \
+    "const probe=document.createElement('select');root.appendChild(probe);" \
+    "const style=getComputedStyle(probe);const values=keys.map((key)=>style[key]);probe.remove();return values};" \
+    "let unstyled=measure();" \
+    "const arrow=(color)=>'url(\"data:image/svg+xml,'+encodeURIComponent(" \
+    "\"<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M1 1l4 4 4-4' fill='none' stroke='\"+color+\"' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>\")+'\")';" \
+    "globalThis.cueloopMatchAuthorStyledSelects=()=>{" \
+    "if(!unstyled)unstyled=measure();if(!unstyled)return;" \
+    "for(const select of document.querySelectorAll('select')){" \
+    "if(select.multiple||select.size>1||select.cueloopAuthorStyled)continue;" \
+    "const style=getComputedStyle(select);" \
+    "if(style.appearance==='none'||keys.every((key,index)=>style[key]===unstyled[index]))continue;" \
+    "select.cueloopAuthorStyled=true;" \
+    "const layered=(own,page)=>style.backgroundImage==='none'?own:own+','+page;" \
+    "select.style.setProperty('appearance','none','important');" \
+    "select.style.setProperty('background-image',layered(arrow(style.color),style.backgroundImage));" \
+    "select.style.setProperty('background-repeat',layered('no-repeat',style.backgroundRepeat));" \
+    "select.style.setProperty('background-position',layered('right 12px center',style.backgroundPosition));" \
+    "select.style.setProperty('background-size',layered('10px 6px',style.backgroundSize));" \
+    "select.style.setProperty('padding-inline-end','calc('+style.paddingInlineEnd+' + 22px)')}};" \
+    "addEventListener('DOMContentLoaded',()=>globalThis.cueloopMatchAuthorStyledSelects())})();"
+
 /* WebEventFactoryWPE multiplies precise mouse scroll deltas by this */
 #define WPE_MOUSE_SCROLL_MULTIPLIER 2.5
 #include <errno.h>
@@ -807,25 +845,17 @@ static Page *create_page(int width, int height, double scale)
     webkit_user_content_manager_add_style_sheet(content_manager, hidden_scrollbars);
     webkit_user_style_sheet_unref(hidden_scrollbars);
     /*
-     * WebKit's native <select> keeps the light theme on a page that styles itself
-     * dark through prefers-color-scheme alone; following the preference keeps
-     * its text readable. User-level, so an author color-scheme still wins.
-     */
-    WebKitUserStyleSheet *form_control_scheme = webkit_user_style_sheet_new(
-        "select{color-scheme:light dark}",
-        WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_STYLE_LEVEL_USER, NULL, NULL);
-    webkit_user_content_manager_add_style_sheet(content_manager, form_control_scheme);
-    webkit_user_style_sheet_unref(form_control_scheme);
-    /*
      * A user script keeps the DOM bridge world alive for the page's lifetime;
      * without one WebKit makes a fresh world, with fresh globals, for every
      * call. It also counts button and key events from document start, before
-     * any page listener, so the adapter can wait for WebKit's queued input.
+     * any page listener, so the adapter can wait for WebKit's queued input,
+     * and it carries AUTHOR_STYLED_SELECT_SCRIPT.
      */
     WebKitUserScript *bridge_world_script = webkit_user_script_new_for_world(
         "globalThis.cueloopDiscreteInputsDelivered=0;"
         "for(const type of ['mousedown','mouseup','keydown','keyup'])"
-        "addEventListener(type,()=>{globalThis.cueloopDiscreteInputsDelivered+=1},{capture:true});",
+        "addEventListener(type,()=>{globalThis.cueloopDiscreteInputsDelivered+=1},{capture:true});"
+        AUTHOR_STYLED_SELECT_SCRIPT,
         WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, DOM_BRIDGE_WORLD, NULL, NULL);
     webkit_user_content_manager_add_script(content_manager, bridge_world_script);
     webkit_user_script_unref(bridge_world_script);

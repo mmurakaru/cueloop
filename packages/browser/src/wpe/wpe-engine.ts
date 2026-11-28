@@ -374,7 +374,7 @@ function descendantPids(rootPid: number): number[] {
   return found;
 }
 
-export async function launchWpeEngine(options: WpeEngineOptions = {}): Promise<BrowserEngine & WpeEngineDetails> {
+export async function launchWpeEngine(options: WpeEngineOptions = {}): Promise<WpeBrowserEngine> {
   const runtime = options.runtime ?? findWpeRuntime();
 
   if (!runtime) {
@@ -428,13 +428,26 @@ export async function launchWpeEngine(options: WpeEngineOptions = {}): Promise<B
   return new WpeEngine(child, connection, pageListeners, ready.webkitVersion ?? "unknown", options.closeTimeoutMs ?? DEFAULT_CLOSE_TIMEOUT_MS, stderrLines);
 }
 
-export interface WpeEngineDetails {
+/** A retained frame as raw premultiplied ARGB32 rows. */
+export interface WpeRawFrame {
+  pixels: Uint8Array;
+  width: number;
+  height: number;
+  stride: number;
+}
+
+export interface WpeEnginePage extends EnginePage {
+  captureRaw(): Promise<WpeRawFrame>;
+}
+
+export interface WpeBrowserEngine extends BrowserEngine {
   readonly processId: number;
   readonly webkitVersion: string;
   readonly diagnostics: string[];
+  openPage(options: EnginePageOptions): Promise<WpeEnginePage>;
 }
 
-class WpeEngine implements BrowserEngine, WpeEngineDetails {
+class WpeEngine implements WpeBrowserEngine {
   private closing: Promise<void> | null = null;
 
   constructor(
@@ -454,7 +467,7 @@ class WpeEngine implements BrowserEngine, WpeEngineDetails {
     return this.closing === null && !this.connection.failed && this.child.exitCode === null;
   }
 
-  async openPage(options: EnginePageOptions): Promise<EnginePage> {
+  async openPage(options: EnginePageOptions): Promise<WpeEnginePage> {
     const { viewport } = options;
     const { header } = await this.connection.request(
       "open",
@@ -544,6 +557,12 @@ function restoreFocusInWorld(): void {
   if (parked?.isConnected) parked.focus();
 }
 
+/** Runs the helper's AUTHOR_STYLED_SELECT_SCRIPT again for selects the page added or restyled since load. */
+function matchAuthorStyledSelectsInWorld(): void {
+  // SAFETY: the isolated world's global holds only what the helper's user script and this adapter put on it
+  (globalThis as { cueloopMatchAuthorStyledSelects?: () => void }).cueloopMatchAuthorStyledSelects?.();
+}
+
 const DISCRETE_INPUT_WAIT_MS = 150;
 
 /**
@@ -573,7 +592,7 @@ function waitForDiscreteInputInWorld(expected: number, timeoutMilliseconds: numb
   });
 }
 
-class WpePage implements EnginePage {
+class WpePage implements WpeEnginePage {
   private focusParked = false;
   /** queued events the page never received, such as keys an open <select> menu took */
   private discreteInputOffset = 0;
@@ -588,6 +607,7 @@ class WpePage implements EnginePage {
   }
 
   async capture(): Promise<Uint8Array> {
+    await this.runInBridge(matchAuthorStyledSelectsInWorld);
     await this.runInBridge(settleAnimationsScript, SETTLE_LIMIT_MS);
     await this.runInBridge(nextPaintScript);
     const { payload } = await this.connection.request("capture", { page: this.pageId, waitForFrame: true });
@@ -598,7 +618,7 @@ class WpePage implements EnginePage {
   }
 
   /** The retained frame as raw premultiplied ARGB32 rows, without PNG encoding. */
-  async captureRaw(): Promise<{ pixels: Uint8Array; width: number; height: number; stride: number }> {
+  async captureRaw(): Promise<WpeRawFrame> {
     const { header, payload } = await this.connection.request("capture", { page: this.pageId, waitForFrame: false, format: "raw" });
 
     return { pixels: payload ?? new Uint8Array(0), width: header.width ?? 0, height: header.height ?? 0, stride: header.stride ?? 0 };

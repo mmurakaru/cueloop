@@ -4,7 +4,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { BrowserEngine, EnginePage } from "../types";
+import type { EnginePage } from "../types";
 import { findWpeRuntime, launchWpeEngine, WpeUnavailableError } from "./wpe-engine";
 
 const runtime = findWpeRuntime();
@@ -47,7 +47,7 @@ async function click(page: EnginePage, x: number, y: number) {
 }
 
 describe.skipIf(runtime === null)("WPE engine", () => {
-  let engine: BrowserEngine;
+  let engine: Awaited<ReturnType<typeof launchWpeEngine>>;
 
   beforeAll(async () => {
     engine = await launchWpeEngine();
@@ -100,6 +100,20 @@ describe.skipIf(runtime === null)("WPE engine", () => {
     await page.dispatch({ type: "focus", focused: true });
     await page.dispatch({ type: "text", text: "b" });
     expect(await statusOf(page)).toBe("name ab");
+    await page.close();
+  });
+
+  test("a select the page styles shows the page's background, not the theme's button", async () => {
+    const html = `<select style="position:absolute;left:20px;top:20px;width:200px;height:40px;background:#123456;color:#fff;border:1px solid #123456"><option>Team</option></select>`;
+    const page = await engine.openPage({ artifact: { html: encoder.encode(html) }, viewport: VIEWPORT, colorScheme: "dark" });
+
+    await page.capture();
+    const { pixels, stride } = await page.captureRaw();
+    // inside the border, above the label
+    const offset = 24 * stride + 120 * 4;
+
+    // ARGB32 little-endian rows: blue, green, red, alpha
+    expect([pixels[offset + 2], pixels[offset + 1], pixels[offset]]).toEqual([0x12, 0x34, 0x56]);
     await page.close();
   });
 
