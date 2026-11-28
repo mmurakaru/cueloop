@@ -14,9 +14,9 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { launchChromeEngine } from "../../packages/browser/src/chrome/chrome-engine";
-import { launchWpeEngine } from "../../packages/browser/src/wpe/wpe-engine";
-import type { BrowserEngine, BrowserInput, EnginePage } from "../../packages/browser/src/types";
+import { launchChromeEngine } from "@cueloop/browser/chrome";
+import { launchWpeEngine } from "@cueloop/browser/wpe";
+import type { BrowserEngine, BrowserInput, EnginePage } from "@cueloop/browser";
 import { commandOf, cpuMillisecondsOf, descendants, memoryOf } from "./process-tree";
 
 const { values } = parseArgs({
@@ -40,7 +40,9 @@ const INPUT_SAMPLES = 20;
 const examples = (name: string) => new Uint8Array(readFileSync(join(values.examples!, name)));
 const PRICING = examples("pricing-toggle.html");
 const FEED = examples("activity-feed.html");
-const ROTATION = ["checkout-dashboard.html", "signup-form.html", "pricing-toggle.html"].map(examples);
+const ROTATION = ["checkout-dashboard.html", "signup-form.html", "pricing-toggle.html"].map(
+  examples,
+);
 
 type EngineName = "chrome" | "wpe";
 const launchers: Record<EngineName, () => Promise<BrowserEngine>> = {
@@ -82,7 +84,9 @@ async function oneRun(engineName: EngineName, runIndex: number) {
   const cpuBeforeLaunch = cpuMillisecondsOf(tree());
   const hostBeforeLaunch = hostCpuMs();
   const [engine, launchMs] = await timed(launchers[engineName]);
-  const [page, openMs] = await timed(() => engine.openPage({ artifact: { html: PRICING }, viewport: VIEWPORT }));
+  const [page, openMs] = await timed(() =>
+    engine.openPage({ artifact: { html: PRICING }, viewport: VIEWPORT }),
+  );
   const [firstFrame, firstCaptureMs] = await timed(() => page.capture());
   const coldToFirstFrameMs = launchMs + openMs + firstCaptureMs;
   const cpuColdMs = cpuMillisecondsOf(tree()) - cpuBeforeLaunch;
@@ -103,7 +107,9 @@ async function oneRun(engineName: EngineName, runIndex: number) {
 
   // input to new frame: click the billing toggle, then capture the changed page
   const toggleTargets = await Promise.all(TOGGLE_POINTS.map((point) => page.targetAt(point)));
-  const toggleVerified = toggleTargets.every((target, index) => target?.quote.includes(TOGGLE_POINTS[index]!.label));
+  const toggleVerified = toggleTargets.every((target, index) =>
+    target?.quote.includes(TOGGLE_POINTS[index]!.label),
+  );
   const inputLatencies: number[] = [];
   const inputFrameBytes: number[] = [];
   let settledChecks = 0;
@@ -152,7 +158,10 @@ async function oneRun(engineName: EngineName, runIndex: number) {
     const input: BrowserInput =
       step % 2 === 0
         ? { type: "wheel", point: { x: 600, y: 400 }, deltaX: 0, deltaY: 120 * direction }
-        : { type: "pointer-move", point: { x: 500 + ((step * 37) % 200), y: 200 + ((step * 53) % 500) } };
+        : {
+            type: "pointer-move",
+            point: { x: 500 + ((step * 37) % 200), y: 200 + ((step * 53) % 500) },
+          };
 
     // eslint-disable-next-line no-await-in-loop -- one input and its frame at a time
     await feed.dispatch(input);
@@ -171,7 +180,8 @@ async function oneRun(engineName: EngineName, runIndex: number) {
   const idleStarted = performance.now();
 
   await sleep(IDLE_MS);
-  const idleCpuPercent = ((cpuMillisecondsOf(tree()) - idleCpuBefore) / (performance.now() - idleStarted)) * 100;
+  const idleCpuPercent =
+    ((cpuMillisecondsOf(tree()) - idleCpuBefore) / (performance.now() - idleStarted)) * 100;
 
   await feed.close();
 
@@ -180,7 +190,9 @@ async function oneRun(engineName: EngineName, runIndex: number) {
 
   for (const html of ROTATION) {
     // eslint-disable-next-line no-await-in-loop -- in turn by design
-    const [rotated, opened] = await timed(() => engine.openPage({ artifact: { html }, viewport: VIEWPORT }));
+    const [rotated, opened] = await timed(() =>
+      engine.openPage({ artifact: { html }, viewport: VIEWPORT }),
+    );
 
     rotationOpenMs.push(opened);
     // eslint-disable-next-line no-await-in-loop -- in turn by design
@@ -199,7 +211,9 @@ async function oneRun(engineName: EngineName, runIndex: number) {
 
   await sleep(500);
   const survivors = pidsBeforeClose.filter((pid) => tree().includes(pid) || existsPid(pid));
-  const leftoverProfiles = readdirSync(tmpdir()).filter((name) => name.startsWith("cueloop-browser-")).length;
+  const leftoverProfiles = readdirSync(tmpdir()).filter((name) =>
+    name.startsWith("cueloop-browser-"),
+  ).length;
 
   return {
     engine: engineName,

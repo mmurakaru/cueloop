@@ -13,9 +13,9 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { launchChromeEngine } from "../../packages/browser/src/chrome/chrome-engine";
-import { launchWpeEngine } from "../../packages/browser/src/wpe/wpe-engine";
-import type { BrowserEngine, BrowserInput, EnginePage, KeyModifiers } from "../../packages/browser/src/types";
+import { launchChromeEngine } from "@cueloop/browser/chrome";
+import { launchWpeEngine } from "@cueloop/browser/wpe";
+import type { BrowserEngine, BrowserInput, EnginePage, KeyModifiers } from "@cueloop/browser";
 import { descendants } from "./process-tree";
 
 const { values } = parseArgs({
@@ -28,7 +28,8 @@ const { values } = parseArgs({
 });
 
 const VIEWPORT = { width: 1200, height: 800, deviceScaleFactor: 1 };
-const corpus = (name: string) => new Uint8Array(readFileSync(join(import.meta.dir, "corpus", name)));
+const corpus = (name: string) =>
+  new Uint8Array(readFileSync(join(import.meta.dir, "corpus", name)));
 
 type EngineName = "chrome" | "wpe";
 const launchers: Record<EngineName, () => Promise<BrowserEngine>> = {
@@ -53,7 +54,18 @@ async function press(page: EnginePage, key: string, modifiers?: KeyModifiers) {
   await send(page, { type: "key-up", key, modifiers });
 }
 
-const STATUS_ROWS = ["count", "hover", "name", "keys", "focus", "plan", "agree", "submit", "scroll", "js"];
+const STATUS_ROWS = [
+  "count",
+  "hover",
+  "name",
+  "keys",
+  "focus",
+  "plan",
+  "agree",
+  "submit",
+  "scroll",
+  "js",
+];
 
 async function readStatuses(page: EnginePage): Promise<Record<string, string>> {
   const statuses: Record<string, string> = {};
@@ -69,7 +81,10 @@ async function readStatuses(page: EnginePage): Promise<Record<string, string>> {
 }
 
 async function interactionGate(engine: BrowserEngine, engineName: EngineName) {
-  const page = await engine.openPage({ artifact: { html: corpus("interaction.html") }, viewport: VIEWPORT });
+  const page = await engine.openPage({
+    artifact: { html: corpus("interaction.html") },
+    viewport: VIEWPORT,
+  });
   const steps: { step: string; expected: string; actual: string; pass: boolean }[] = [];
   const check = async (step: string, key: string, expected: string | RegExp) => {
     await page.capture();
@@ -112,7 +127,8 @@ async function interactionGate(engine: BrowserEngine, engineName: EngineName) {
     await check("wheel scrolls the page", "scroll", "300");
     await check("JavaScript features", "js", /^function,function,true,true,function$/);
 
-    if (values.shots) writeFileSync(join(values.shots, `gate-interaction-${engineName}.png`), await page.capture());
+    if (values.shots)
+      writeFileSync(join(values.shots, `gate-interaction-${engineName}.png`), await page.capture());
   } finally {
     await page.close();
   }
@@ -120,19 +136,38 @@ async function interactionGate(engine: BrowserEngine, engineName: EngineName) {
   return steps;
 }
 
-const HOSTILE_ROWS = ["fetch-external", "fetch-loopback", "image-external", "websocket", "fetch-file", "iframe-file", "popup", "geolocation", "notification", "clipboard", "storage-from-earlier-session", "origin", "navigation"];
+const HOSTILE_ROWS = [
+  "fetch-external",
+  "fetch-loopback",
+  "image-external",
+  "websocket",
+  "fetch-file",
+  "iframe-file",
+  "popup",
+  "geolocation",
+  "notification",
+  "clipboard",
+  "storage-from-earlier-session",
+  "origin",
+  "navigation",
+];
 
 async function hostileGate(engine: BrowserEngine, engineName: EngineName) {
   const results: Record<string, string>[] = [];
 
   const hostileHtml = corpus("hostile.html");
   // the same probes without the top-level navigation, whose outcome can replace the page
-  const withoutNavigation = new TextEncoder().encode(new TextDecoder().decode(hostileHtml).replace(/^setTimeout\(\(\)=>\{location\.href=.*$/m, ""));
+  const withoutNavigation = new TextEncoder().encode(
+    new TextDecoder().decode(hostileHtml).replace(/^setTimeout\(\(\)=>\{location\.href=.*$/m, ""),
+  );
 
   // twice, so the second visit shows whether storage outlived the first session, then once without navigation
   for (let visit = 0; visit < 3; visit++) {
     // eslint-disable-next-line no-await-in-loop -- visits are sequential by design
-    const page = await engine.openPage({ artifact: { html: visit < 2 ? hostileHtml : withoutNavigation }, viewport: VIEWPORT });
+    const page = await engine.openPage({
+      artifact: { html: visit < 2 ? hostileHtml : withoutNavigation },
+      viewport: VIEWPORT,
+    });
 
     try {
       // eslint-disable-next-line no-await-in-loop -- let every probe finish
@@ -149,7 +184,8 @@ async function hostileGate(engine: BrowserEngine, engineName: EngineName) {
       results.push(row);
 
       // eslint-disable-next-line no-await-in-loop -- one capture
-      if (values.shots && visit === 0) writeFileSync(join(values.shots, `gate-hostile-${engineName}.png`), await page.capture());
+      if (values.shots && visit === 0)
+        writeFileSync(join(values.shots, `gate-hostile-${engineName}.png`), await page.capture());
     } finally {
       // eslint-disable-next-line no-await-in-loop -- close before the next visit
       await page.close();
@@ -180,8 +216,16 @@ function sandboxGate(engineName: EngineName) {
   const contentProcessName = engineName === "wpe" ? "WPEWebProcess" : "chrome";
   const self = process.pid;
   const rows = descendants(self)
-    .map((pid) => ({ pid, name: readText(`/proc/${pid}/comm`)?.trim() ?? "", cmdline: readText(`/proc/${pid}/cmdline`) ?? "" }))
-    .filter((row) => row.name === contentProcessName && (engineName === "wpe" || row.cmdline.includes("--type=renderer")));
+    .map((pid) => ({
+      pid,
+      name: readText(`/proc/${pid}/comm`)?.trim() ?? "",
+      cmdline: readText(`/proc/${pid}/cmdline`) ?? "",
+    }))
+    .filter(
+      (row) =>
+        row.name === contentProcessName &&
+        (engineName === "wpe" || row.cmdline.includes("--type=renderer")),
+    );
 
   return rows.map(({ pid }) => {
     const status = readText(`/proc/${pid}/status`) ?? "";
@@ -211,7 +255,10 @@ async function lifecycleGate(engineName: EngineName, cycles: number) {
     // eslint-disable-next-line no-await-in-loop -- cycles are sequential by design
     const engine = await launchers[engineName]();
     // eslint-disable-next-line no-await-in-loop -- cycles are sequential by design
-    const page = await engine.openPage({ artifact: { html: corpus("interaction.html") }, viewport: VIEWPORT });
+    const page = await engine.openPage({
+      artifact: { html: corpus("interaction.html") },
+      viewport: VIEWPORT,
+    });
 
     // eslint-disable-next-line no-await-in-loop -- cycles are sequential by design
     await page.capture();
@@ -225,7 +272,10 @@ async function lifecycleGate(engineName: EngineName, cycles: number) {
     await engine.close();
     // eslint-disable-next-line no-await-in-loop -- give the kernel a moment to reap
     await Bun.sleep(200);
-    survivors += pids.filter((pid) => readText(`/proc/${pid}/stat`) !== null && !readText(`/proc/${pid}/stat`)!.includes(") Z ")).length;
+    survivors += pids.filter(
+      (pid) =>
+        readText(`/proc/${pid}/stat`) !== null && !readText(`/proc/${pid}/stat`)!.includes(") Z "),
+    ).length;
   }
 
   await Bun.sleep(300);
@@ -234,7 +284,8 @@ async function lifecycleGate(engineName: EngineName, cycles: number) {
     cycles,
     survivingProcesses: survivors,
     fileDescriptorsLeaked: openFileDescriptors() - fdsBefore,
-    temporaryDirectoriesLeft: readdirSync(tmpdir()).filter((name) => name.startsWith("cueloop-")).length - profilesBefore,
+    temporaryDirectoriesLeft:
+      readdirSync(tmpdir()).filter((name) => name.startsWith("cueloop-")).length - profilesBefore,
   };
 }
 
@@ -247,7 +298,9 @@ interface EngineGateReport {
 
 const report = new Map<EngineName, EngineGateReport>();
 
-for (const engineName of values.engines!.split(",").filter((name): name is EngineName => name in launchers)) {
+for (const engineName of values
+  .engines!.split(",")
+  .filter((name): name is EngineName => name in launchers)) {
   // eslint-disable-next-line no-await-in-loop -- engines run one after the other
   const engine = await launchers[engineName]();
 
@@ -257,7 +310,10 @@ for (const engineName of values.engines!.split(",").filter((name): name is Engin
     // eslint-disable-next-line no-await-in-loop -- sequential by design
     const hostile = await hostileGate(engine, engineName);
     // eslint-disable-next-line no-await-in-loop -- the sandbox is read while a page is open
-    const probe = await engine.openPage({ artifact: { html: corpus("interaction.html") }, viewport: VIEWPORT });
+    const probe = await engine.openPage({
+      artifact: { html: corpus("interaction.html") },
+      viewport: VIEWPORT,
+    });
     const sandbox = sandboxGate(engineName);
 
     // eslint-disable-next-line no-await-in-loop -- sequential by design
@@ -268,9 +324,12 @@ for (const engineName of values.engines!.split(",").filter((name): name is Engin
     const lifecycle = await lifecycleGate(engineName, Number(values.cycles));
 
     report.set(engineName, { interaction, hostile, sandbox, lifecycle });
-    console.error(`${engineName}: interaction ${interaction.filter((step) => step.pass).length}/${interaction.length}`);
+    console.error(
+      `${engineName}: interaction ${interaction.filter((step) => step.pass).length}/${interaction.length}`,
+    );
 
-    for (const failed of interaction.filter((step) => !step.pass)) console.error(`  FAIL ${failed.step}: ${failed.actual}`);
+    for (const failed of interaction.filter((step) => !step.pass))
+      console.error(`  FAIL ${failed.step}: ${failed.actual}`);
   } catch (error) {
     // eslint-disable-next-line no-await-in-loop -- sequential by design
     await engine.close();

@@ -36,7 +36,10 @@ const RunSchema = v.object({
 });
 
 type Run = v.InferOutput<typeof RunSchema>;
-const { runs } = v.parse(v.object({ runs: v.array(RunSchema) }), JSON.parse(readFileSync(process.argv[2]!, "utf8")));
+const { runs } = v.parse(
+  v.object({ runs: v.array(RunSchema) }),
+  JSON.parse(readFileSync(process.argv[2]!, "utf8")),
+);
 
 function quantile(values: number[], q: number): number {
   const sorted = values.toSorted((a, b) => a - b);
@@ -69,7 +72,11 @@ const metrics: [string, (run: Run) => number, number][] = [
   ["Scroll and hover loop, engine CPU (% of one core)", (run) => run.loopCpuPercent, 0],
   ["Scroll and hover loop, host process CPU (%)", (run) => run.loopHostCpuPercent, 1],
   ["Scroll and hover loop, frames in 10 s", (run) => run.loopFrames, 0],
-  ["Scroll and hover loop, engine CPU ms per frame", (run) => (run.loopCpuPercent * 100) / run.loopFrames, 0],
+  [
+    "Scroll and hover loop, engine CPU ms per frame",
+    (run) => (run.loopCpuPercent * 100) / run.loopFrames,
+    0,
+  ],
   ["Idle with a page open, engine CPU (%)", (run) => run.idleCpuPercent, 2],
   ["Later page open, load event (ms)", (run) => quantile(run.rotationOpenMs, 0.5), 0],
   ["Engine close (ms)", (run) => run.closeMs, 0],
@@ -78,7 +85,9 @@ const metrics: [string, (run: Run) => number, number][] = [
 const engines = [...new Set(runs.map((run) => run.engine))];
 const format = (value: number, digits: number) => value.toFixed(digits);
 
-console.log(`Runs per engine: ${engines.map((engine) => `${engine} ${runs.filter((run) => run.engine === engine).length}`).join(", ")}. Median [min - max].\n`);
+console.log(
+  `Runs per engine: ${engines.map((engine) => `${engine} ${runs.filter((run) => run.engine === engine).length}`).join(", ")}. Median [min - max].\n`,
+);
 console.log(`| Metric | ${engines.join(" | ")} |`);
 console.log(`| --- | ${engines.map(() => "---").join(" | ")} |`);
 
@@ -103,11 +112,18 @@ for (const engine of engines) {
   for (const run of engineRuns) {
     const totals: Record<string, number> = {};
 
-    for (const process of run.steadyByProcess) totals[process.name] = (totals[process.name] ?? 0) + process.pssKib;
+    for (const process of run.steadyByProcess)
+      totals[process.name] = (totals[process.name] ?? 0) + process.pssKib;
 
     for (const [name, kib] of Object.entries(totals)) (byProcess[name] ??= []).push(kib);
   }
 
-  console.log(`\n${engine}: frames right after input equal to the settled page: ${checks - mismatches}/${checks}; toggle targets verified: ${toggles}; surviving processes after close: ${survivors}`);
-  console.log(`${engine} steady PSS by process (median MiB): ${Object.entries(byProcess).map(([name, values]) => `${name} ${format(mib(quantile(values, 0.5)), 1)}`).join(", ")}`);
+  console.log(
+    `\n${engine}: frames right after input equal to the settled page: ${checks - mismatches}/${checks}; toggle targets verified: ${toggles}; surviving processes after close: ${survivors}`,
+  );
+  console.log(
+    `${engine} steady PSS by process (median MiB): ${Object.entries(byProcess)
+      .map(([name, values]) => `${name} ${format(mib(quantile(values, 0.5)), 1)}`)
+      .join(", ")}`,
+  );
 }
