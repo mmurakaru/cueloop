@@ -1,9 +1,9 @@
 /**
  * The client's side of HTML prototype review: one lazily created
- * `@cueloop/browser` instance per process, backed by installed Chrome (or WPE
- * WebKit when CUELOOP_BROWSER_ENGINE=wpe), plus the
- * terminal-cell to CSS-pixel mapping the client owns. Both browser modules are
- * imported on first open, so plan, diff, reply and Markdown prototype review
+ * `@cueloop/browser` instance per process, backed by WPE WebKit on Linux or
+ * installed Chrome (see prototypeBrowserEngineChoice), plus the terminal-cell
+ * to CSS-pixel mapping the client owns. The browser modules are imported on
+ * first open, so plan, diff, reply and Markdown prototype review
  * never load them.
  */
 
@@ -138,16 +138,30 @@ export function prototypeBrowserEngineChoice(
 async function launchInstalledEngine() {
   const choice = prototypeBrowserEngineChoice(process.platform, process.env.CUELOOP_BROWSER_ENGINE);
 
-  if (choice !== "chrome") {
-    const { launchWpeEngine } = await import("@cueloop/browser/wpe");
+  if (choice === "chrome") return launchChrome();
+
+  const { launchWpeEngine } = await import("@cueloop/browser/wpe");
+
+  try {
+    return await launchWpeEngine();
+  } catch (wpeError) {
+    if (choice === "wpe") throw wpeError;
 
     try {
-      return await launchWpeEngine();
-    } catch (error) {
-      if (choice === "wpe") throw error;
+      return await launchChrome();
+    } catch (chromeError) {
+      // name both engines, or a Linux user missing both only hears about Chrome
+      throw new Error(
+        `${chromeError instanceof Error ? chromeError.message : String(chromeError)}; WPE WebKit did not start either: ${wpeError instanceof Error ? wpeError.message : String(wpeError)}`,
+        {
+          cause: chromeError,
+        },
+      );
     }
   }
+}
 
+async function launchChrome() {
   const { launchChromeEngine } = await import("@cueloop/browser/chrome");
 
   return launchChromeEngine();
