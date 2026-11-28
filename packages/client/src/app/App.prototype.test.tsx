@@ -50,7 +50,7 @@ let server: DaemonServer;
 let session: Thread;
 let restoreUserConfig: () => void;
 
-beforeEach(() => {
+beforeEach(async () => {
   home = mkdtempSync(join(tmpdir(), "cueloop-prototype-"));
   // the pixel mockup is opt-in; these tests exercise that experimental path
   writeFileSync(join(home, "config.toml"), "[experimental]\nprototype_pixels = true\n");
@@ -67,7 +67,7 @@ beforeEach(() => {
   });
   engine = new FakeBrowserEngine();
   engine.target = CARD_TARGET;
-  setPrototypeBrowserEngineForTest(engine.launch);
+  await setPrototypeBrowserEngineForTest(engine.launch);
 });
 afterEach(async () => {
   await setPrototypeBrowserEngineForTest(null);
@@ -174,5 +174,63 @@ describe("prototype review", () => {
 
     // Assert - /repo/cards.html does not exist here; the artifact content does
     expect(engine.page!.html).toBe(HTML);
+  });
+
+  test("i hands the page the mouse and keyboard, and escape returns to annotating", async () => {
+    // Arrange
+    const setup = await renderApp();
+
+    await waitForState(setup, () => captures() > 0);
+    await settle(setup);
+
+    // Act - interact: a click presses the page, typing and enter reach it
+    await press(setup, "i");
+    await waitForText(setup, "esc to annotate");
+    await setup.mockMouse.click(6, 6);
+    await waitForState(setup, () => pageInputs("pointer-up").length === 1);
+    await typeText(setup, "hi");
+    await press(setup, "enter");
+    await waitForState(setup, () => pageInputs("key-up").length === 1);
+
+    // Assert - no composer opened, the page got pointer, text and key input
+    expect(setup.captureCharFrame()).not.toContain("●");
+    expect(pageInputs("pointer-down")).toHaveLength(1);
+    expect(pageInputs("text")).toEqual([
+      { type: "text", text: "h" },
+      { type: "text", text: "i" },
+    ]);
+    expect(pageInputs("key-down")).toEqual([{ type: "key-down", key: "Enter" }]);
+    expect(pageInputs("focus")).toEqual([{ type: "focus", focused: true }]);
+
+    // Act - escape leaves interaction; the next click annotates again
+    await press(setup, "escape");
+    await waitForText(setup, "i interact");
+    await setup.mockMouse.click(6, 6);
+    await waitForText(setup, "●");
+
+    // Assert
+    expect(pageInputs("pointer-down")).toHaveLength(1);
+    expect(pageInputs("focus")).toEqual([
+      { type: "focus", focused: true },
+      { type: "focus", focused: false },
+    ]);
+  });
+
+  test("while interacting, pointer movement hovers the page", async () => {
+    // Arrange
+    const setup = await renderApp();
+
+    await waitForState(setup, () => captures() > 0);
+    await settle(setup);
+    await setup.mockMouse.moveTo(8, 8);
+    expect(pageInputs("pointer-move")).toEqual([]);
+
+    // Act
+    await press(setup, "i");
+    await waitForText(setup, "esc to annotate");
+    await setup.mockMouse.moveTo(20, 10);
+
+    // Assert - only movement in interactive mode reaches the page
+    await waitForState(setup, () => pageInputs("pointer-move").length > 0);
   });
 });

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { FakeBrowserEngine } from "../testing/fake-browser-engine";
 import {
   closePrototypeBrowser,
@@ -87,5 +88,28 @@ describe("closePrototypeBrowser", () => {
     // Assert
     expect(engine.page!.closed).toBe(true);
     expect(engine.closed).toBe(1);
+  });
+});
+
+describe("startup cost", () => {
+  test("loading the TUI entry does not load the browser package until a pixel prototype opens", () => {
+    // Arrange - a fresh process loads the real-terminal entry, then opens the browser module
+    const entry = fileURLToPath(new URL("../app/run.ts", import.meta.url));
+    const probe = `
+      const browserModules = () =>
+        Object.keys(require.cache).filter((path) => /packages[\\/]browser[\\/]|puppeteer-core/.test(path));
+      await import(${JSON.stringify(entry)});
+      const atStartup = browserModules().length;
+      await import("@cueloop/browser");
+      console.log(JSON.stringify({ atStartup, afterOpen: browserModules().length }));
+    `;
+
+    // Act
+    const result = Bun.spawnSync([process.execPath, "-e", probe], { cwd: import.meta.dir });
+    const counts = JSON.parse(result.stdout.toString().trim().split("\n").at(-1)!);
+
+    // Assert - none at startup, and the probe does see the package once it loads
+    expect(counts.atStartup).toBe(0);
+    expect(counts.afterOpen).toBeGreaterThan(0);
   });
 });

@@ -895,7 +895,7 @@ export function App({
     () => undefined,
   );
   const agentInvoke = useRef<((commentId?: string) => void) | undefined>(undefined);
-  const [prototypeComposing, setPrototypeComposing] = useState(false);
+  const [prototypeOwnsKeyboard, setPrototypeOwnsKeyboard] = useState(false);
   const [welcomeComposing, setWelcomeComposing] = useState(false);
   // inline body edit: the markdown editor owns the thread pane and all keys while open
   const canEditBody = canEditThreadBody(threadViewActive, isDiff, isOwner, resolved);
@@ -1147,9 +1147,10 @@ export function App({
 
     if (threadSurfaceHandledKey(key)) return;
 
-    // A compose textarea owns the keyboard while open: let it receive the typed note instead of the
-    // global keymap acting on each letter (the prototype, and the bare-shell welcome playground).
-    if (prototypeComposing || welcomeComposing) return;
+    // A compose textarea or the interactive prototype page owns the keyboard while open: let it
+    // receive the keys instead of the global keymap acting on each letter (the prototype, and the
+    // bare-shell welcome playground).
+    if (prototypeOwnsKeyboard || welcomeComposing) return;
 
     if (menuDialog === "settings") return void handleSettingsKey(key.name);
 
@@ -1447,7 +1448,7 @@ export function App({
                             prototypeHtml={prototypeHtml}
                             canComment={prototypeCanComment}
                             onCommentElement={onCommentPrototype}
-                            onComposingChange={setPrototypeComposing}
+                            onOwnsKeyboardChange={setPrototypeOwnsKeyboard}
                             hidden={chromeHidden}
                           />
                         ),

@@ -80,8 +80,9 @@ async function launchInstalledChrome() {
 export async function setPrototypeBrowserEngineForTest(
   launcher: BrowserEngineLauncher | null,
 ): Promise<void> {
-  await closePrototypeBrowser();
+  // swap synchronously, so an open that starts before the close settles already sees the new engine
   engineOverride = launcher;
+  await closePrototypeBrowser();
 }
 
 /**

@@ -25,6 +25,7 @@ import {
   type PrototypeElement,
   type PrototypeViewport,
 } from "../prototype-browser";
+import { pointerButtonOf, terminalKeyToBrowserInput } from "../prototype-input";
 import {
   deleteKittyImage,
   placeKittyImage,
@@ -37,7 +38,8 @@ export interface PrototypeContentViewProps {
   prototypeHtml: string;
   canComment: boolean;
   onCommentElement: (element: PrototypeElement, body: string) => void;
-  onComposingChange?: (active: boolean) => void;
+  /** True while the composer or the interactive page owns the keyboard. */
+  onOwnsKeyboardChange?: (owns: boolean) => void;
   hidden?: boolean;
   theme?: Theme;
 }
@@ -139,7 +141,7 @@ function PrototypeContentViewImpl({
   prototypeHtml,
   canComment,
   onCommentElement,
-  onComposingChange,
+  onOwnsKeyboardChange,
   hidden = false,
   theme,
 }: PrototypeContentViewProps): React.ReactNode {
@@ -169,6 +171,8 @@ function PrototypeContentViewImpl({
     regionColumns: number;
   } | null>(null);
   const [composing, setComposing] = useState(false);
+  // interacting: the page receives the mouse and keyboard; otherwise a click annotates
+  const [interacting, setInteracting] = useState(false);
 
   const setPng = (png: Uint8Array): void => {
     pngRef.current = png;
@@ -230,8 +234,8 @@ function PrototypeContentViewImpl({
   }, [renderer]);
 
   useEffect(() => {
-    onComposingChange?.(composing);
-  }, [composing, onComposingChange]);
+    onOwnsKeyboardChange?.(composing || interacting);
+  }, [composing, interacting, onOwnsKeyboardChange]);
 
   const unmountedRef = useRef(false);
 
@@ -303,11 +307,38 @@ function PrototypeContentViewImpl({
     setComposing(false);
   };
 
-  // While the compose textarea owns the keyboard, the global keymap is
-  // suppressed, so escape-to-cancel is handled here - matching the plan
+  const send = (input: Parameters<BrowserSession["dispatch"]>[0]): void => {
+    void browserRef.current?.dispatch(input).catch(() => undefined);
+  };
+
+  const setInteractive = (next: boolean): void => {
+    clearSelection();
+    setInteracting(next);
+    // the page's focused field keeps its caret only while it owns the keyboard
+    send({ type: "focus", focused: next });
+  };
+
+  // While the compose textarea or the interactive page owns the keyboard, the
+  // global keymap is suppressed, so escape is handled here - matching the plan
   // composer, where escape closes the overlay.
   useKeyboard((key) => {
-    if (composing && key.name === "escape") clearSelection();
+    if (composing) {
+      if (key.name === "escape") clearSelection();
+
+      return;
+    }
+
+    if (status !== "ready" || hiddenRef.current) return;
+
+    if (interacting) {
+      if (key.name === "escape") return setInteractive(false);
+
+      for (const input of terminalKeyToBrowserInput(key)) send(input);
+
+      return;
+    }
+
+    if (key.name === "i" && !key.ctrl && !key.meta) setInteractive(true);
   });
 
   const cssPointOf = (event: { x: number; y: number }) => {
@@ -322,7 +353,17 @@ function PrototypeContentViewImpl({
     );
   };
 
-  const onRegionMouseDown = (event: { x: number; y: number }): void => {
+  const onRegionMouseDown = (event: { x: number; y: number; button: number }): void => {
+    if (interacting) {
+      const point = cssPointOf(event);
+
+      if (status === "ready" && point) {
+        send({ type: "pointer-down", point, button: pointerButtonOf(event.button) });
+      }
+
+      return;
+    }
+
     const browser = browserRef.current;
     const region = regionOf(regionRef.current);
 
@@ -356,7 +397,7 @@ function PrototypeContentViewImpl({
       // selecting an element opens the compose card directly, the same edit
       // primitive plan and diff use - there is no intermediate marker toolbar
       if (canComment) {
-        onComposingChange?.(true);
+        onOwnsKeyboardChange?.(true);
         setComposing(true);
       } else {
         setComposing(false);
@@ -378,6 +419,22 @@ function PrototypeContentViewImpl({
     // a selection would drift once the page scrolls under it, so drop it
     clearSelection();
     void browser.dispatch({ type: "wheel", point, deltaX: 0, deltaY }).catch(() => undefined);
+  };
+
+  const onRegionMouseUp = (event: { x: number; y: number; button: number }): void => {
+    const point = cssPointOf(event);
+
+    if (interacting && status === "ready" && point) {
+      send({ type: "pointer-up", point, button: pointerButtonOf(event.button) });
+    }
+  };
+
+  const onRegionMouseMove = (event: { x: number; y: number }): void => {
+    const point = cssPointOf(event);
+
+    // hover only reaches the page while it owns the pointer, so annotating
+    // never pays for a capture per mouse movement
+    if (interacting && status === "ready" && point) send({ type: "pointer-move", point });
   };
 
   const commit = (body: string): void => {
@@ -421,8 +478,27 @@ function PrototypeContentViewImpl({
         style={{ flexGrow: 1 }}
         onSizeChange={launch}
         onMouseDown={onRegionMouseDown}
+        onMouseUp={onRegionMouseUp}
+        onMouseMove={onRegionMouseMove}
+        onMouseDrag={onRegionMouseMove}
         onMouseScroll={onRegionScroll}
       />
+      {status === "ready" && !composing ? (
+        <box
+          style={{
+            position: "absolute",
+            left: 1,
+            bottom: 0,
+            paddingLeft: 1,
+            paddingRight: 1,
+            backgroundColor: tokens.elevated,
+          }}
+        >
+          <text fg={interacting ? tokens.text : tokens.textDim}>
+            {interacting ? "interacting with the page - esc to annotate" : "click annotates - i interact"}
+          </text>
+        </box>
+      ) : null}
       {status !== "ready" ? (
         <box style={{ position: "absolute", left: 2, top: 1 }}>
           <text fg={tokens.textDim}>{statusLine(status, errorMessage)}</text>
