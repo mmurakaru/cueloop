@@ -1,0 +1,34 @@
+{
+  "name": "@cueloop/browser",
+  "version": "0.1.0-alpha.119",
+  "description": "Engine-neutral browser sessions for rendering interactive HTML artifacts as frames",
+  "homepage": "https://github.com/mmurakaru/cueloop#readme",
+  "bugs": {
+    "url": "https://github.com/mmurakaru/cueloop/issues"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mmurakaru/cueloop.git",
+    "directory": "packages/browser"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./chrome": "./src/chrome/chrome-engine.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "puppeteer-core": "25.17.0",
+    "valibot": "^1.5.0"
+  },
+  "engines": {
+    "bun": ">=1.3.0"
+  }
+}

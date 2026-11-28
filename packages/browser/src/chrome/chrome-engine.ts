@@ -1,0 +1,426 @@
+/**
+ * The installed-Chrome adapter: drives a discovered Chrome or Chromium through
+ * puppeteer-core over CDP with the browser sandbox on. puppeteer-core is
+ * imported lazily, so importing this module never loads it.
+ */
+
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type {
+  BrowserEngine,
+  BrowserInput,
+  CssPoint,
+  EnginePage,
+  EnginePageOptions,
+  KeyModifiers,
+} from "../types";
+import {
+  nextPaintScript,
+  parkFocusScript,
+  restoreFocusScript,
+  settleAnimationsScript,
+  targetAtScript,
+  transparentRootScript,
+} from "./dom-bridge";
+
+type PuppeteerModule = typeof import("puppeteer-core");
+type PuppeteerBrowser = Awaited<ReturnType<PuppeteerModule["default"]["launch"]>>;
+type PuppeteerPage = Awaited<ReturnType<PuppeteerBrowser["newPage"]>>;
+type CdpSession = Awaited<ReturnType<PuppeteerPage["createCDPSession"]>>;
+type KeyInput = Parameters<PuppeteerPage["keyboard"]["down"]>[0];
+
+/** The isolated origin artifacts are served from; it never resolves on any network. */
+const ARTIFACT_ORIGIN = "https://artifact.cueloop.invalid";
+const ARTIFACT_URL = `${ARTIFACT_ORIGIN}/`;
+const DOM_BRIDGE_WORLD = "cueloop-dom-bridge";
+const LOAD_TIMEOUT_MS = 15_000;
+const SETTLE_LIMIT_MS = 300;
+
+const MODIFIER_KEYS: [keyof KeyModifiers, KeyInput][] = [
+  ["alt", "Alt"],
+  ["control", "Control"],
+  ["meta", "Meta"],
+  ["shift", "Shift"],
+];
+
+function heldModifierKeys(modifiers: KeyModifiers | undefined): KeyInput[] {
+  return MODIFIER_KEYS.filter(([flag]) => modifiers?.[flag]).map(([, key]) => key);
+}
+
+/**
+ * Launch switches. The sandbox stays on: there is deliberately no --no-sandbox,
+ * so Chrome fails to start rather than run agent-written HTML unsandboxed.
+ * Network denial is layered under request interception: every connection is
+ * pointed at a dead local proxy (loopback included) and every hostname fails
+ * to resolve, so traffic interception does not see, such as WebSockets, has
+ * nowhere to go either.
+ */
+const CHROME_ARGS = [
+  "--hide-scrollbars",
+  "--force-color-profile=srgb",
+  "--block-new-web-contents",
+  "--deny-permission-prompts",
+  "--proxy-server=http://127.0.0.1:9",
+  "--proxy-bypass-list=<-loopback>",
+  "--host-resolver-rules=MAP * ~NOTFOUND",
+  "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+  "--js-flags=--max-old-space-size=512",
+];
+
+/** Powerful features page script may ask for; each is denied for the artifact origin. */
+const DENIED_PERMISSIONS = [
+  "geolocation",
+  "notifications",
+  "camera",
+  "microphone",
+  "display-capture",
+  "captured-surface-control",
+  "speaker-selection",
+  "clipboard-read",
+  "clipboard-write",
+  "midi",
+  "accelerometer",
+  "gyroscope",
+  "magnetometer",
+  "ambient-light-sensor",
+  "idle-detection",
+  "persistent-storage",
+  "storage-access",
+  "top-level-storage-access",
+  "local-fonts",
+  "local-network-access",
+  "window-management",
+  "background-sync",
+  "periodic-background-sync",
+  "background-fetch",
+  "payment-handler",
+  "screen-wake-lock",
+  "system-wake-lock",
+  "nfc",
+  "keyboard-lock",
+  "pointer-lock",
+  "web-app-installation",
+] as const;
+
+/** No supported Chrome or Chromium executable is installed. */
+export class BrowserUnavailableError extends Error {
+  override readonly name = "BrowserUnavailableError";
+}
+
+const CHROME_EXECUTABLES: Partial<Record<NodeJS.Platform, string[]>> = {
+  darwin: [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  ],
+  linux: [
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ],
+  win32: [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+  ],
+};
+
+/** The first installed Chrome or Chromium at a standard location, or null; puppeteer-core ships no browser. */
+export function findChromeExecutable(platform: NodeJS.Platform = process.platform): string | null {
+  return (CHROME_EXECUTABLES[platform] ?? []).find((path) => existsSync(path)) ?? null;
+}
+
+export interface ChromeEngineOptions {
+  executablePath?: string;
+  closeTimeoutMs?: number;
+}
+
+const DEFAULT_CLOSE_TIMEOUT_MS = 3_000;
+const KILL_CONFIRM_TIMEOUT_MS = 2_000;
+
+/** Wait for a graceful step, but never past its deadline; failures count as done. */
+async function withinDeadline(step: Promise<unknown>, deadlineMs: number): Promise<void> {
+  await Promise.race([step.catch(() => undefined), Bun.sleep(deadlineMs)]);
+}
+
+function processGroupAlive(groupId: number): boolean {
+  try {
+    process.kill(-groupId, 0);
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** SIGKILL a browser's whole process group (puppeteer launches it detached) and wait for it to go. */
+async function killProcessGroup(groupId: number): Promise<void> {
+  try {
+    process.kill(-groupId, "SIGKILL");
+  } catch {
+    return;
+  }
+
+  const deadline = Date.now() + KILL_CONFIRM_TIMEOUT_MS;
+
+  while (processGroupAlive(groupId) && Date.now() < deadline) await Bun.sleep(20);
+}
+
+export async function launchChromeEngine(
+  options: ChromeEngineOptions = {},
+): Promise<BrowserEngine> {
+  const executablePath = options.executablePath ?? findChromeExecutable();
+
+  if (!executablePath || !existsSync(executablePath)) {
+    throw new BrowserUnavailableError(
+      "no installed Chrome or Chromium was found; install one to render HTML prototypes",
+    );
+  }
+
+  const puppeteer = (await import("puppeteer-core")).default;
+  const profileDirectory = mkdtempSync(join(tmpdir(), "cueloop-browser-"));
+  const browser = await puppeteer
+    .launch({
+      executablePath,
+      headless: true,
+      userDataDir: profileDirectory,
+      args: CHROME_ARGS,
+      // the owner's shutdown path closes the engine; puppeteer's own signal
+      // handlers would race it with a second, unbounded close
+      handleSIGINT: false,
+      handleSIGTERM: false,
+      handleSIGHUP: false,
+    })
+    .catch((error) => {
+      rmSync(profileDirectory, { recursive: true, force: true });
+      throw error;
+    });
+
+  return new ChromeEngine(
+    browser,
+    profileDirectory,
+    options.closeTimeoutMs ?? DEFAULT_CLOSE_TIMEOUT_MS,
+  );
+}
+
+class ChromeEngine implements BrowserEngine {
+  private closing: Promise<void> | null = null;
+  private browserCdp: Promise<CdpSession> | null = null;
+
+  constructor(
+    private readonly browser: PuppeteerBrowser,
+    private readonly profileDirectory: string,
+    private readonly closeTimeoutMs: number,
+  ) {}
+
+  get connected(): boolean {
+    return this.closing === null && this.browser.connected;
+  }
+
+  async openPage(options: EnginePageOptions): Promise<EnginePage> {
+    // a fresh off-the-record context per page: no state outlives the session,
+    // and two viewers of one artifact never share a page
+    const context = await this.browser.createBrowserContext();
+
+    try {
+      await this.lockDownContext(context.id);
+      const page = await context.newPage();
+
+      // any other page in this context is a popup: close it on sight (it also
+      // has no artifact and no network to load from)
+      context.on("targetcreated", (target) => {
+        if (target.type() === "page" && target !== page.target()) {
+          void target.page().then((popup) => popup?.close());
+        }
+      });
+      const cdp = await page.createCDPSession();
+
+      await page.setRequestInterception(true);
+      page.on("request", (request) => {
+        if (request.url() === ARTIFACT_URL) {
+          void request.respond({
+            status: 200,
+            contentType: "text/html; charset=utf-8",
+            body: Buffer.from(options.artifact.html),
+          });
+        } else {
+          void request.abort("blockedbyclient");
+        }
+      });
+      await page.setViewport(options.viewport);
+      await page.emulateMediaFeatures([
+        { name: "prefers-color-scheme", value: options.colorScheme ?? "light" },
+      ]);
+      await page.goto(ARTIFACT_URL, { waitUntil: "load", timeout: LOAD_TIMEOUT_MS });
+      const chromePage = new ChromePage(page, cdp, () =>
+        withinDeadline(context.close(), this.closeTimeoutMs),
+      );
+
+      await chromePage.runInBridge(transparentRootScript);
+
+      return chromePage;
+    } catch (error) {
+      await context.close().catch(() => undefined);
+      throw error;
+    }
+  }
+
+  private async lockDownContext(browserContextId: string | undefined): Promise<void> {
+    // permission and download overrides last only as long as the session that
+    // set them, so one browser-level session stays attached for the engine's life
+    this.browserCdp ??= this.browser.target().createCDPSession();
+    const cdp = await this.browserCdp;
+
+    await cdp.send("Browser.setDownloadBehavior", { behavior: "deny", browserContextId });
+    await Promise.all(
+      DENIED_PERMISSIONS.map((name) =>
+        cdp
+          .send("Browser.setPermission", {
+            permission: { name },
+            setting: "denied",
+            origin: ARTIFACT_ORIGIN,
+            browserContextId,
+          })
+          .catch((error: unknown) => {
+            // an older Chrome that does not know a permission cannot grant it either
+            if (!String(error).includes("Invalid PermissionDescriptor name")) throw error;
+          }),
+      ),
+    );
+  }
+
+  close(): Promise<void> {
+    // Graceful close is bounded: past the deadline the exact process group is
+    // killed and confirmed gone, so no quit or failure path leaves Chrome behind.
+    this.closing ??= (async () => {
+      const groupId = this.browser.process()?.pid;
+
+      await withinDeadline(this.browser.close(), this.closeTimeoutMs);
+
+      if (groupId !== undefined && processGroupAlive(groupId)) await killProcessGroup(groupId);
+
+      rmSync(this.profileDirectory, { recursive: true, force: true });
+    })();
+
+    return this.closing;
+  }
+}
+
+class ChromePage implements EnginePage {
+  private parkedFocus: string | null = null;
+
+  constructor(
+    private readonly page: PuppeteerPage,
+    private readonly cdp: CdpSession,
+    private readonly closeContext: () => Promise<void>,
+  ) {}
+
+  async capture(): Promise<Uint8Array> {
+    await this.runInBridge(settleAnimationsScript, SETTLE_LIMIT_MS);
+    const png = await this.page.screenshot({ type: "png", omitBackground: true });
+
+    return new Uint8Array(png);
+  }
+
+  async dispatch(input: BrowserInput): Promise<void> {
+    const { mouse, keyboard } = this.page;
+
+    switch (input.type) {
+      case "pointer-move":
+        return mouse.move(input.point.x, input.point.y);
+      case "pointer-down":
+        await mouse.move(input.point.x, input.point.y);
+
+        return mouse.down({ button: input.button });
+      case "pointer-up":
+        await mouse.move(input.point.x, input.point.y);
+
+        return mouse.up({ button: input.button });
+      case "wheel":
+        await mouse.move(input.point.x, input.point.y);
+        await mouse.wheel({ deltaX: input.deltaX, deltaY: input.deltaY });
+        // wheel scrolling lands on the compositor asynchronously; wait for it to paint
+        await this.runInBridge(nextPaintScript);
+
+        return;
+      case "key-down":
+        for (const modifier of heldModifierKeys(input.modifiers)) await keyboard.down(modifier);
+
+        // SAFETY: an unknown DOM key value is rejected by puppeteer's key table with a thrown error
+        return keyboard.down(input.key as KeyInput);
+      case "key-up":
+        await keyboard.up(input.key as KeyInput);
+
+        for (const modifier of heldModifierKeys(input.modifiers)) await keyboard.up(modifier);
+
+        return;
+      case "text":
+        return keyboard.sendCharacter(input.text);
+      case "focus":
+        return this.setFocused(input.focused);
+    }
+  }
+
+  async targetAt(point: CssPoint): Promise<unknown> {
+    return this.runInBridge(targetAtScript, point.x, point.y);
+  }
+
+  /** Call a serialized bridge function in the main frame's isolated world and return its value. */
+  async runInBridge<Args extends unknown[]>(
+    script: (...args: Args) => unknown,
+    ...args: Args
+  ): Promise<unknown> {
+    return (await this.callInBridge(script, args, true)).value;
+  }
+
+  private async callInBridge<Args extends unknown[]>(
+    script: (...args: Args) => unknown,
+    args: Args,
+    returnByValue: boolean,
+  ) {
+    const { frameTree } = await this.cdp.send("Page.getFrameTree");
+    const { executionContextId } = await this.cdp.send("Page.createIsolatedWorld", {
+      frameId: frameTree.frame.id,
+      worldName: DOM_BRIDGE_WORLD,
+    });
+    const { result, exceptionDetails } = await this.cdp.send("Runtime.callFunctionOn", {
+      functionDeclaration: script.toString(),
+      executionContextId,
+      arguments: args.map((value) => ({ value })),
+      returnByValue,
+      awaitPromise: true,
+    });
+
+    if (exceptionDetails) throw new Error(`DOM bridge failed: ${exceptionDetails.text}`);
+
+    return result;
+  }
+
+  /** Losing focus parks the focused element; regaining focus returns keyboard focus to it. */
+  private async setFocused(focused: boolean): Promise<void> {
+    const parked = this.parkedFocus;
+
+    if (!focused) {
+      if (parked) return;
+
+      this.parkedFocus = (await this.callInBridge(parkFocusScript, [], false)).objectId ?? null;
+
+      return;
+    }
+
+    if (!parked) return;
+
+    this.parkedFocus = null;
+    await this.cdp
+      .send("Runtime.callFunctionOn", {
+        objectId: parked,
+        functionDeclaration: restoreFocusScript.toString(),
+      })
+      .catch(() => undefined);
+    await this.cdp.send("Runtime.releaseObject", { objectId: parked }).catch(() => undefined);
+  }
+
+  async close(): Promise<void> {
+    await this.closeContext();
+  }
+}
