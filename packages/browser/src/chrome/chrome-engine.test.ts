@@ -299,6 +299,68 @@ describe.skipIf(!chromeExecutable)("installed Chrome adapter", () => {
     }
   });
 
+  test("window.open hands the page no window, and navigating away leaves the artifact in place", async () => {
+    // Arrange - the page reports what window.open returned, then tries to leave
+    const session = await open(`
+      <style>body{margin:0}</style>
+      <h2 id="report" style="margin:0;height:40px">running</h2>
+      <script>
+        const opened = window.open("https://example.com/", "_blank");
+        document.getElementById("report").textContent = opened ? "window" : "no window";
+        setTimeout(() => { location.href = "https://example.com/"; }, 100);
+      </script>`);
+    const report = { x: 30, y: 20 };
+
+    try {
+      // Act - give the navigation time to land
+      await Bun.sleep(800);
+
+      // Assert
+      expect(await quoteAt(session, report)).toBe("no window");
+    } finally {
+      await session.close();
+    }
+  });
+
+  test("the keyboard changes a <select> without a picker, and Tab then moves on", async () => {
+    // Arrange - focus starts on the select; the heading mirrors its value and the focused element
+    const session = await open(`
+      <style>body{margin:0}</style>
+      <select id="plan" autofocus><option>solo</option><option>team</option><option disabled>legacy</option><option>org</option></select>
+      <input id="agree" type="checkbox">
+      <h2 id="report" style="margin:0;height:40px">none</h2>
+      <script>
+        const report = () => {
+          document.getElementById("report").textContent =
+            document.getElementById("plan").value + " " + document.activeElement.id;
+        };
+        document.getElementById("plan").addEventListener("change", report);
+        document.addEventListener("focusin", report);
+      </script>`);
+    const press = async (key: string) => {
+      await session.dispatch({ type: "key-down", key });
+      await session.dispatch({ type: "key-up", key });
+    };
+    const report = { x: 30, y: 45 };
+
+    try {
+      // Act - ArrowDown twice skips the disabled option, Enter must not open a picker that keeps focus
+      await press("ArrowDown");
+      await press("ArrowDown");
+      await press("ArrowDown");
+      await press("Enter");
+      const afterChoice = await quoteAt(session, report);
+
+      await press("Tab");
+
+      // Assert
+      expect(afterChoice).toBe("org plan");
+      expect(await quoteAt(session, report)).toBe("org agree");
+    } finally {
+      await session.close();
+    }
+  });
+
   test("a click inside a list row targets that row, and a labelled badge targets itself", async () => {
     // Arrange
     const session = await open(`

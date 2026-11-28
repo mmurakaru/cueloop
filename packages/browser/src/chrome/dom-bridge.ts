@@ -160,3 +160,49 @@ export async function settleAnimationsScript(limitMs: number): Promise<void> {
     new Promise((resolve) => setTimeout(resolve, limitMs)),
   ]);
 }
+
+/** Keys a closed single-line `<select>` acts on; on Chrome some of them open the native picker. */
+export const SELECT_KEYS: ReadonlySet<string> = new Set(["ArrowDown", "ArrowUp", "Home", "End", "Enter", " "]);
+
+/**
+ * Apply a key to the focused single-line `<select>` without opening its
+ * native picker, which captures never show and which keeps keyboard focus
+ * until it closes. The page still sees the key event; unless it cancels it,
+ * the arrows and Home/End move the choice and fire input and change, and
+ * Enter and Space do nothing. Answers false when no such select has focus.
+ */
+export function selectKeyScript(key: string, phase: "down" | "up"): boolean {
+  const select = document.activeElement;
+
+  if (!(select instanceof HTMLSelectElement) || select.multiple || select.size > 1) return false;
+
+  const keyEvent = new KeyboardEvent(phase === "down" ? "keydown" : "keyup", {
+    key,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  });
+
+  if (!select.dispatchEvent(keyEvent) || phase === "up") return true;
+
+  const enabledOptions = [...select.options].filter((option) => !option.disabled);
+  const currentIndex = enabledOptions.findIndex((option) => option.selected);
+  const nextOption =
+    key === "ArrowDown"
+      ? enabledOptions[Math.min(currentIndex + 1, enabledOptions.length - 1)]
+      : key === "ArrowUp"
+        ? enabledOptions[Math.max(currentIndex - 1, 0)]
+        : key === "Home"
+          ? enabledOptions[0]
+          : key === "End"
+            ? enabledOptions.at(-1)
+            : undefined;
+
+  if (nextOption && !nextOption.selected) {
+    nextOption.selected = true;
+    select.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  return true;
+}

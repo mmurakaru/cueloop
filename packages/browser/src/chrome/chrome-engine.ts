@@ -22,6 +22,8 @@ import {
   nextPaintScript,
   parkFocusScript,
   restoreFocusScript,
+  SELECT_KEYS,
+  selectKeyScript,
   settleAnimationsScript,
   targetAtScript,
   transparentRootScript,
@@ -257,6 +259,9 @@ export async function launchChromeEngine(
   );
 }
 
+/** Runs before any page script, in every frame of the artifact. */
+const BLOCK_WINDOW_OPEN_SCRIPT = `Object.defineProperty(window, "open", { value: () => null, writable: false, configurable: false });`;
+
 class ChromeEngine implements BrowserEngine {
   private closing: Promise<void> | null = null;
   private browserDevToolsSession: Promise<DevToolsSession> | null = null;
@@ -297,10 +302,18 @@ class ChromeEngine implements BrowserEngine {
             contentType: "text/html; charset=utf-8",
             body: Buffer.from(options.artifact.html),
           });
+        } else if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+          // a 204 answer leaves the current document in place; an abort would
+          // replace the artifact with Chrome's error page
+          void request.respond({ status: 204, body: "" });
         } else {
           void request.abort("blockedbyclient");
         }
       });
+      // --block-new-web-contents still hands window.open a window in headless
+      // Chrome; the page gets null, as with a blocked popup, and any popup
+      // opened another way is closed on sight above
+      await page.evaluateOnNewDocument(BLOCK_WINDOW_OPEN_SCRIPT);
       await page.setViewport(options.viewport);
       await page.emulateMediaFeatures([
         { name: "prefers-color-scheme", value: options.colorScheme ?? "light" },
@@ -373,6 +386,8 @@ class ChromeEngine implements BrowserEngine {
 
 class ChromePage implements EnginePage {
   private parkedFocus: string | null = null;
+  /** Keys whose key-down a focused `<select>` took, so their key-up goes there too. */
+  private readonly selectHeldKeys = new Set<string>();
 
   constructor(
     private readonly page: PuppeteerPage,
@@ -409,6 +424,12 @@ class ChromePage implements EnginePage {
 
         return;
       case "key-down":
+        if (SELECT_KEYS.has(input.key) && (await this.callBridge(selectKeyScript, [input.key, "down"], true)).value === true) {
+          this.selectHeldKeys.add(input.key);
+
+          return;
+        }
+
         for (const modifier of heldModifierKeys(input.modifiers)) {
           // eslint-disable-next-line no-await-in-loop -- modifiers go down in order, before the key
           await keyboard.down(modifier);
@@ -417,6 +438,12 @@ class ChromePage implements EnginePage {
         // SAFETY: an unknown DOM key value is rejected by puppeteer's key table with a thrown error
         return keyboard.down(input.key as KeyInput);
       case "key-up":
+        if (this.selectHeldKeys.delete(input.key)) {
+          await this.runInBridge(selectKeyScript, input.key, "up");
+
+          return;
+        }
+
         // SAFETY: an unknown DOM key value is rejected by puppeteer's key table with a thrown error
         await keyboard.up(input.key as KeyInput);
 

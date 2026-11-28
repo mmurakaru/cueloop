@@ -54,7 +54,11 @@ none is installed.
 - The Chrome sandbox stays on.
 - Each page gets its own off-the-record context.
 - Network, WebSocket, and local-address requests are refused, permissions are
-  denied, downloads are blocked, and popups are closed.
+  denied, and downloads are blocked.
+- `window.open` returns `null`, any popup opened another way is closed, and a
+  navigation away from the artifact leaves it in place.
+- A focused `<select>` takes the arrow keys, Home and End without opening its
+  native picker, which a capture cannot show, so Tab moves on afterwards.
 - Element lookups run in an isolated world, so page scripts cannot change them.
 - `close()` has a deadline. A browser that does not exit in time is killed with
   its process group, and the temporary profile is removed.
