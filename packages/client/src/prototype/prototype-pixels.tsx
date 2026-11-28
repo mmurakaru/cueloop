@@ -1,6 +1,6 @@
 /**
- * Lazy boundary for the opt-in kitty pixel prototype. The pixel path pulls in the
- * kitty image writer, the headless-browser renderer, and (on first paint) puppeteer;
+ * Lazy boundary for the opt-in pixel prototype. The pixel path pulls in the
+ * prototype view, @cueloop/browser, and (on first paint) the Chrome adapter;
  * none of that belongs in the runtime unless the `[experimental] prototype_pixels`
  * flag is on. Importing only the TYPE here is erased at build time, so the real
  * module - and its dependencies - loads only when this component actually mounts,
