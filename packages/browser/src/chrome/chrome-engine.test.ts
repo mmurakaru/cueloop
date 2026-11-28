@@ -295,6 +295,29 @@ describe.skipIf(!chromeExecutable)("installed Chrome adapter", () => {
     }
   });
 
+  test("a click inside a list row targets that row, and a labelled badge targets itself", async () => {
+    // Arrange
+    const session = await open(`
+      <style>body{margin:0;font:16px sans-serif} li{height:40px;position:relative} .pill{position:absolute;left:300px;top:0}</style>
+      <ul class="rows">
+        <li>Fraud scoring <span>healthy</span></li>
+        <li>Refund webhooks <b class="pill">failing</b></li>
+      </ul>`);
+
+    try {
+      // Act - the plain span in row one, the named badge in row two
+      const row = await session.targetAt({ x: 150, y: 20 });
+      const badge = await session.targetAt({ x: 360, y: 48 });
+
+      // Assert
+      expect(row?.quote).toBe("Fraud scoring healthy");
+      expect(row?.selector).toEndWith("li:nth-of-type(1)");
+      expect(badge?.quote).toBe("failing");
+    } finally {
+      await session.close();
+    }
+  });
+
   test("targets the page shapes are parsed: an oversized selector is no target, a long quote is capped", async () => {
     // Arrange - page content controls what the DOM bridge reads
     const session = await open(`

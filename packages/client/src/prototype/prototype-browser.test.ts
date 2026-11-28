@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { FakeBrowserEngine } from "../testing/fake-browser-engine";
 import {
   closePrototypeBrowser,
+  composerPlacement,
   cssBoxToCell,
   imageCellToCss,
   openPrototypeSession,
@@ -11,6 +12,56 @@ import {
 
 const IMAGE = { x: 1, y: 1, width: 80, height: 40 };
 const VIEWPORT = { width: 1280, height: 720 };
+
+describe("composerPlacement", () => {
+  const REGION = { columns: 100, rows: 40 };
+  const COMPOSER = { columns: 46, rows: 4 };
+
+  const overlaps = (
+    element: { column: number; row: number; columns: number; rows: number },
+    placed: { left: number; top: number },
+  ): boolean =>
+    placed.top < element.row + element.rows &&
+    element.row < placed.top + COMPOSER.rows &&
+    placed.left < element.column + element.columns &&
+    element.column < placed.left + COMPOSER.columns;
+
+  test("opens just below the element, aligned to its left edge", () => {
+    // Arrange
+    const element = { column: 10, row: 8, columns: 30, rows: 5 };
+
+    // Act
+    const placed = composerPlacement(element, REGION, COMPOSER);
+
+    // Assert
+    expect(placed).toEqual({ left: 10, top: 13 });
+    expect(overlaps(element, placed)).toBe(false);
+  });
+
+  test("opens above an element near the bottom without covering it", () => {
+    // Arrange
+    const element = { column: 60, row: 33, columns: 30, rows: 5 };
+
+    // Act
+    const placed = composerPlacement(element, REGION, COMPOSER);
+
+    // Assert - above, and pulled left so it stays inside the region
+    expect(placed).toEqual({ left: 54, top: 29 });
+    expect(overlaps(element, placed)).toBe(false);
+  });
+
+  test("an element taller than the space on both sides gets the composer over its top edge", () => {
+    // Arrange
+    const element = { column: 0, row: 2, columns: 100, rows: 36 };
+
+    // Act
+    const placed = composerPlacement(element, REGION, COMPOSER);
+
+    // Assert - still inside the region
+    expect(placed.top).toBeGreaterThanOrEqual(0);
+    expect(placed.top + COMPOSER.rows).toBeLessThanOrEqual(REGION.rows);
+  });
+});
 
 describe("imageCellToCss", () => {
   test("maps a cell inside the image to the center of its viewport pixel band", () => {

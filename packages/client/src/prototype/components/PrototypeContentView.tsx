@@ -15,6 +15,7 @@ import { Composer, DiscussionCard } from "../../annotations/components/Annotatio
 import { annotationPaletteFor } from "../../annotations/annotation-palette";
 import type { BrowserSession } from "@cueloop/browser";
 import {
+  composerPlacement,
   cssBoxToCell,
   imageCellToCss,
   openPrototypeSession,
@@ -35,7 +36,8 @@ export interface PrototypeContentViewProps {
 
 type SheetStatus = "loading" | "ready" | "unsupported" | "error";
 
-const OVERLAY_ROWS = 3;
+/** Rows the one-line compose card takes, borders included. */
+const COMPOSE_ROWS = 4;
 /** Compose-card width, so the floating composer reads like the plan/diff one
  *  instead of shrinking to its content. */
 const COMPOSE_COLS = 46;
@@ -335,14 +337,14 @@ function PrototypeContentViewImpl({
       if (!element) return;
 
       const cell = cssBoxToCell(element.rect, geometry, viewportRef.current);
-      const topRaw = cell.row - geometry.y;
+      const placement = composerPlacement(
+        { ...cell, column: cell.column - geometry.x, row: cell.row - geometry.y },
+        { columns: geometry.width, rows: geometry.height },
+        { columns: Math.min(COMPOSE_COLS, geometry.width), rows: COMPOSE_ROWS },
+      );
 
       setSelected(element);
-      setOverlayCell({
-        left: Math.max(0, cell.column - geometry.x),
-        top: Math.max(0, topRaw < OVERLAY_ROWS ? topRaw + 1 : topRaw - OVERLAY_ROWS),
-        regionColumns: geometry.width,
-      });
+      setOverlayCell({ ...placement, regionColumns: geometry.width });
 
       // selecting an element opens the compose card directly, the same edit
       // primitive plan and diff use - there is no intermediate marker toolbar
