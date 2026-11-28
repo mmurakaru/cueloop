@@ -97,4 +97,7 @@ on the CLI path.
 
 Reviewing a rendered pixel mockup instead of a design doc is an opt-in
 experimental mode, set by the `[experimental]` config section. It needs a
-graphics-capable terminal and an installed browser.
+graphics-capable terminal and an installed Chrome or Chromium. The mockup is
+rendered from the submitted HTML with the browser sandbox on and no network, so
+inline every style, script, and image. The reviewer clicks an element to
+comment on it, or presses `i` to use the page first.
