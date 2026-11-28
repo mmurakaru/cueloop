@@ -1,6 +1,7 @@
 /**
  * The client's side of HTML prototype review: one lazily created
- * `@cueloop/browser` instance per process, backed by installed Chrome, plus the
+ * `@cueloop/browser` instance per process, backed by installed Chrome (or WPE
+ * WebKit when CUELOOP_BROWSER_ENGINE=wpe), plus the
  * terminal-cell to CSS-pixel mapping the client owns. Both browser modules are
  * imported on first open, so plan, diff, reply and Markdown prototype review
  * never load them.
@@ -118,7 +119,17 @@ export type PrototypeElement = BrowserTarget;
 let engineOverride: BrowserEngineLauncher | null = null;
 let sharedBrowser: Browser | null = null;
 
-async function launchInstalledChrome() {
+/**
+ * The engine HTML prototypes render with: installed Chrome, or with
+ * CUELOOP_BROWSER_ENGINE=wpe the experimental Linux-only WPE WebKit adapter.
+ */
+async function launchInstalledEngine() {
+  if (process.env.CUELOOP_BROWSER_ENGINE === "wpe") {
+    const { launchWpeEngine } = await import("@cueloop/browser/wpe");
+
+    return launchWpeEngine();
+  }
+
   const { launchChromeEngine } = await import("@cueloop/browser/chrome");
 
   return launchChromeEngine();
@@ -143,7 +154,7 @@ export async function openPrototypeSession(
 ): Promise<BrowserSession> {
   const { createBrowser } = await import("@cueloop/browser");
 
-  sharedBrowser ??= createBrowser(engineOverride ?? launchInstalledChrome);
+  sharedBrowser ??= createBrowser(engineOverride ?? launchInstalledEngine);
 
   return sharedBrowser.open({ html: new TextEncoder().encode(html) }, options);
 }

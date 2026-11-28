@@ -14,12 +14,14 @@
   },
   "files": [
     "src",
+    "native",
     "README.md"
   ],
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./chrome": "./src/chrome/chrome-engine.ts"
+    "./chrome": "./src/chrome/chrome-engine.ts",
+    "./wpe": "./src/wpe/wpe-engine.ts"
   },
   "publishConfig": {
     "access": "public"
