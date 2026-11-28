@@ -9,7 +9,7 @@ export const meta: StoryMeta = { title: "Surfaces/PrototypeContentView" };
 export const Unsupported: Story = {
   render: () => (
     <PrototypeContentView
-      prototypePath="/tmp/example.html"
+      prototypeHtml="<main><h1>Example</h1></main>"
       canComment={true}
       onCommentElement={() => {}}
     />

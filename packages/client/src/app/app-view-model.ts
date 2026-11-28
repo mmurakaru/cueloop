@@ -133,7 +133,8 @@ export function buildRenderFlags(params: {
           session.artifact.meta.workbench !== true)),
     prototypeCanComment: isOwner && !resolved,
     chromeHidden: menuDialog !== null,
-    prototypePath: session.artifact.meta.prototypePath ?? "",
+    // the browser renders the Thread's own bytes; prototypePath only selects pixel mode
+    prototypeHtml: session.artifact.content,
     // a markdown prototype interleaves resolved cards like a plan; only the pixel mockup opts out
     railResolvedIds: isDiff || isPixelPrototype ? null : resolvedIds,
   };

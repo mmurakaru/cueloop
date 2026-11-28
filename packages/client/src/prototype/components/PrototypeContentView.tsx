@@ -17,12 +17,12 @@ import type { Theme } from "../../appearance/theme";
 import { useComponentTheme } from "../../appearance/components/theme-context";
 import { Composer, DiscussionCard } from "../../annotations/components/AnnotationCards";
 import { annotationPaletteFor } from "../../annotations/annotation-palette";
+import type { BrowserSession } from "@cueloop/browser";
 import {
   cssBoxToCell,
   imageCellToCss,
-  prototypeRendererFactory,
+  openPrototypeSession,
   type PrototypeElement,
-  type PrototypeRenderer,
   type PrototypeViewport,
 } from "../prototype-browser";
 import {
@@ -34,7 +34,7 @@ import {
 } from "../../terminal/kitty-image";
 
 export interface PrototypeContentViewProps {
-  prototypePath: string;
+  prototypeHtml: string;
   canComment: boolean;
   onCommentElement: (element: PrototypeElement, body: string) => void;
   onComposingChange?: (active: boolean) => void;
@@ -136,7 +136,7 @@ function terminalColorScheme(textColor: string): "dark" | "light" {
 }
 
 function PrototypeContentViewImpl({
-  prototypePath,
+  prototypeHtml,
   canComment,
   onCommentElement,
   onComposingChange,
@@ -147,7 +147,7 @@ function PrototypeContentViewImpl({
   const palette = annotationPaletteFor(tokens);
   const renderer = useRenderer();
   const regionRef = useRef<BoxRenderable | null>(null);
-  const browserRef = useRef<PrototypeRenderer | null>(null);
+  const browserRef = useRef<BrowserSession | null>(null);
   const launchedRef = useRef(false);
   const viewportRef = useRef<PrototypeViewport>({ width: CAPTURE_WIDTH, height: 800 });
   const pngRef = useRef<Uint8Array | null>(null);
@@ -260,15 +260,13 @@ function PrototypeContentViewImpl({
     viewportRef.current = capture.viewport;
     void (async () => {
       try {
-        const browser = await prototypeRendererFactory()({
-          filePath: prototypePath,
-          viewport: capture.viewport,
-          deviceScaleFactor: capture.deviceScaleFactor,
+        const browser = await openPrototypeSession(prototypeHtml, {
+          viewport: { ...capture.viewport, deviceScaleFactor: capture.deviceScaleFactor },
           colorScheme: terminalColorScheme(tokens.text),
         });
 
-        // the sheet may have unmounted while Chromium was launching; close the
-        // late arrival instead of leaking the process
+        // the sheet may have unmounted while the browser was launching; close the
+        // late arrival instead of leaking the page
         if (unmountedRef.current) {
           void browser.close();
 
@@ -276,8 +274,18 @@ function PrototypeContentViewImpl({
         }
 
         browserRef.current = browser;
-        setPng(await browser.screenshot());
-        setStatus("ready");
+
+        // the session captures after load and after any input that may change
+        // the page, keeping only the latest frame for a slow terminal
+        for await (const frame of browser.frames()) {
+          setPng(frame.png);
+          setStatus("ready");
+        }
+
+        if (!unmountedRef.current) {
+          setErrorMessage("the browser session ended; reopen the prototype to continue");
+          setStatus("error");
+        }
       } catch (error) {
         setErrorMessage(error instanceof Error ? error.message : String(error));
         setStatus("error");
@@ -288,12 +296,6 @@ function PrototypeContentViewImpl({
   useEffect(() => {
     launchRef.current = launch;
   });
-
-  const refresh = async (): Promise<void> => {
-    const browser = browserRef.current;
-
-    if (browser) setPng(await browser.screenshot());
-  };
 
   const clearSelection = (): void => {
     setSelected(null);
@@ -307,6 +309,18 @@ function PrototypeContentViewImpl({
   useKeyboard((key) => {
     if (composing && key.name === "escape") clearSelection();
   });
+
+  const cssPointOf = (event: { x: number; y: number }) => {
+    const region = regionOf(regionRef.current);
+
+    if (!region) return null;
+
+    return imageCellToCss(
+      event,
+      { x: region.column, y: region.row, width: region.columns, height: region.rows },
+      viewportRef.current,
+    );
+  };
 
   const onRegionMouseDown = (event: { x: number; y: number }): void => {
     const browser = browserRef.current;
@@ -325,11 +339,11 @@ function PrototypeContentViewImpl({
     if (!cssPoint) return;
 
     void (async () => {
-      const element = await browser.elementAt(cssPoint.x, cssPoint.y);
+      const element = await browser.targetAt(cssPoint);
 
       if (!element) return;
 
-      const cell = cssBoxToCell(element.box, geometry, viewportRef.current);
+      const cell = cssBoxToCell(element.rect, geometry, viewportRef.current);
       const topRaw = cell.row - geometry.y;
 
       setSelected(element);
@@ -353,19 +367,17 @@ function PrototypeContentViewImpl({
     });
   };
 
-  const onRegionScroll = (event: { scroll?: { direction: string } }): void => {
+  const onRegionScroll = (event: { x: number; y: number; scroll?: { direction: string } }): void => {
     const browser = browserRef.current;
+    const point = cssPointOf(event);
 
-    if (status !== "ready" || !browser) return;
+    if (status !== "ready" || !browser || !point) return;
 
-    const delta = event.scroll?.direction === "up" ? -SCROLL_STEP : SCROLL_STEP;
+    const deltaY = event.scroll?.direction === "up" ? -SCROLL_STEP : SCROLL_STEP;
 
     // a selection would drift once the page scrolls under it, so drop it
     clearSelection();
-    void browser
-      .scrollBy(delta)
-      .then(() => refresh())
-      .catch(() => undefined);
+    void browser.dispatch({ type: "wheel", point, deltaX: 0, deltaY }).catch(() => undefined);
   };
 
   const commit = (body: string): void => {

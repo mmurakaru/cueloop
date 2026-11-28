@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { FakeBrowserEngine } from "../testing/fake-browser-engine";
 import {
   closePrototypeBrowser,
   cssBoxToCell,
   imageCellToCss,
-  setPrototypeBrowserForTest,
+  openPrototypeSession,
+  setPrototypeBrowserEngineForTest,
 } from "./prototype-browser";
 
 const IMAGE = { x: 1, y: 1, width: 80, height: 40 };
@@ -61,21 +63,29 @@ describe("cssBoxToCell", () => {
 });
 
 describe("closePrototypeBrowser", () => {
-  afterEach(() => setPrototypeBrowserForTest(null));
+  afterEach(() => setPrototypeBrowserEngineForTest(null));
 
   test("is a safe no-op when no prototype browser was ever launched", async () => {
-    // the shutdown path calls this on every quit; with no warm Chromium it must not throw or load puppeteer
+    // the shutdown path calls this on every quit; with no warm browser it must not throw or launch one
     await expect(closePrototypeBrowser()).resolves.toBeUndefined();
     await expect(closePrototypeBrowser()).resolves.toBeUndefined();
   });
 
-  test("closes a warm browser once without launching Chrome", async () => {
-    const close = mock(async () => {});
+  test("closes the warm browser's page and engine once", async () => {
+    // Arrange
+    const engine = new FakeBrowserEngine();
 
-    setPrototypeBrowserForTest({ close });
+    await setPrototypeBrowserEngineForTest(engine.launch);
+    await openPrototypeSession("<p>x</p>", {
+      viewport: { width: 640, height: 400, deviceScaleFactor: 1 },
+    });
+
+    // Act
     await closePrototypeBrowser();
     await closePrototypeBrowser();
 
-    expect(close).toHaveBeenCalledTimes(1);
+    // Assert
+    expect(engine.page!.closed).toBe(true);
+    expect(engine.closed).toBe(1);
   });
 });

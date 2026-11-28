@@ -55,6 +55,14 @@
         "valibot": "^1.5.0",
       },
     },
+    "packages/browser": {
+      "name": "@cueloop/browser",
+      "version": "0.1.0-alpha.119",
+      "dependencies": {
+        "puppeteer-core": "25.17.0",
+        "valibot": "^1.5.0",
+      },
+    },
     "packages/cli": {
       "name": "cueloop",
       "version": "0.1.0-alpha.119",
@@ -77,6 +85,7 @@
       "name": "@cueloop/client",
       "version": "0.1.0-alpha.119",
       "dependencies": {
+        "@cueloop/browser": "0.1.0-alpha.119",
         "@cueloop/daemon": "0.1.0-alpha.119",
         "@cueloop/extension-api": "0.1.0-alpha.119",
         "@cueloop/integration-obsidian": "0.1.0-alpha.119",
@@ -89,7 +98,6 @@
         "@pierre/diffs": "^1.6.4",
         "@tanstack/virtual-core": "^3.19.11",
         "diff": "^9",
-        "puppeteer-core": "25.17.0",
         "react": "^19.3.1",
         "valibot": "^1.5.0",
         "zustand": "^5.1.0",
@@ -276,6 +284,8 @@
     "@clack/prompts": ["@clack/prompts@1.7.0", "", { "dependencies": { "@clack/core": "1.4.3", "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^1.0.5" } }, "sha512-y7/yvZ2TPAnR9+jnc00klvNNLkJiXFFrQA/hlLCcxA9a2A4zQIOimyFQ9XfwYKiGD1fb5GY8vbKIIgO8d5Tb2A=="],
 
     "@cueloop/adapters": ["@cueloop/adapters@workspace:packages/adapters"],
+
+    "@cueloop/browser": ["@cueloop/browser@workspace:packages/browser"],
 
     "@cueloop/client": ["@cueloop/client@workspace:packages/client"],
 

@@ -1,0 +1,73 @@
+/** A browserless engine for prototype tests: pages record their input and "capture" tiny PNG stand-ins. */
+
+import type {
+  BrowserEngine,
+  BrowserEngineLauncher,
+  BrowserInput,
+  EnginePage,
+  EnginePageOptions,
+} from "@cueloop/browser";
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
+
+export class FakeBrowserPage implements EnginePage {
+  readonly html: string;
+  readonly inputs: BrowserInput[] = [];
+  captures = 0;
+  closed = false;
+
+  constructor(
+    private readonly engine: FakeBrowserEngine,
+    readonly options: EnginePageOptions,
+  ) {
+    this.html = new TextDecoder().decode(options.artifact.html);
+  }
+
+  async capture(): Promise<Uint8Array> {
+    this.captures += 1;
+
+    return new Uint8Array([...PNG_SIGNATURE, this.captures]);
+  }
+
+  async dispatch(input: BrowserInput): Promise<void> {
+    this.inputs.push(input);
+  }
+
+  async targetAt(): Promise<unknown> {
+    return this.engine.target;
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+  }
+}
+
+export class FakeBrowserEngine implements BrowserEngine {
+  connected = true;
+  closed = 0;
+  target: unknown = null;
+  readonly pages: FakeBrowserPage[] = [];
+
+  readonly launch: BrowserEngineLauncher = async () => {
+    this.connected = true;
+
+    return this;
+  };
+
+  get page(): FakeBrowserPage | undefined {
+    return this.pages.at(-1);
+  }
+
+  async openPage(options: EnginePageOptions): Promise<EnginePage> {
+    const page = new FakeBrowserPage(this, options);
+
+    this.pages.push(page);
+
+    return page;
+  }
+
+  async close(): Promise<void> {
+    this.closed += 1;
+    this.connected = false;
+  }
+}

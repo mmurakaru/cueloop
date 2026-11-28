@@ -1299,7 +1299,7 @@ export function App({
     setMode,
     dispatch,
   });
-  const { showOwnerActions, showDiffRefresh, prototypeCanComment, chromeHidden, prototypePath } =
+  const { showOwnerActions, showDiffRefresh, prototypeCanComment, chromeHidden, prototypeHtml } =
     buildRenderFlags({
       session: activeSession,
       isOwner,
@@ -1444,7 +1444,7 @@ export function App({
                         editingBody: bodyEditing.editing,
                         prototype: (
                           <PrototypePixels
-                            prototypePath={prototypePath}
+                            prototypeHtml={prototypeHtml}
                             canComment={prototypeCanComment}
                             onCommentElement={onCommentPrototype}
                             onComposingChange={setPrototypeComposing}
