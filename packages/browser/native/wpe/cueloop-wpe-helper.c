@@ -696,7 +696,6 @@ static void page_reply_open(Page *page, const char *error)
         g_hash_table_remove(pages_by_id, &page->id);
         return;
     }
-    schedule_spare_page();
     g_autoptr(JsonBuilder) builder = begin_reply(request_id, TRUE);
     json_builder_set_member_name(builder, "page");
     json_builder_add_int_value(builder, page->id);
@@ -929,11 +928,48 @@ static Page *create_page(int width, int height, double scale)
  * artifact is a same-site navigation that keeps that process. Nothing but the
  * empty document has run in it. CUELOOP_WPE_PREWARM=0 turns it off.
  */
+static gboolean ready_sent;
+
+/* the TS side's launch resolves on this */
+static void send_ready(void)
+{
+    if (ready_sent)
+        return;
+    ready_sent = TRUE;
+    g_autoptr(JsonBuilder) builder = json_builder_new();
+    json_builder_begin_object(builder);
+    json_builder_set_member_name(builder, "event");
+    json_builder_add_string_value(builder, "ready");
+    json_builder_set_member_name(builder, "pid");
+    json_builder_add_int_value(builder, getpid());
+    json_builder_set_member_name(builder, "webkitVersion");
+    g_autofree char *version = g_strdup_printf("%u.%u.%u", webkit_get_major_version(), webkit_get_minor_version(), webkit_get_micro_version());
+    json_builder_add_string_value(builder, version);
+    send_message(builder, NULL, 0);
+}
+
 static Page *spare_page;
 static guint spare_page_timer;
 static gboolean prewarm_enabled = TRUE;
 
 #define SPARE_PAGE_DELAY_MS 0
+/* launch does not wait longer than this for the first spare page */
+#define FIRST_SPARE_READY_TIMEOUT_MS 2000
+
+/* launch waits for the first spare page, so the first open finds a started web process */
+static void spare_page_load_changed(WebKitWebView *web_view, WebKitLoadEvent load_event, gpointer user_data)
+{
+    if (load_event == WEBKIT_LOAD_FINISHED) {
+        g_signal_handlers_disconnect_by_func(web_view, spare_page_load_changed, user_data);
+        send_ready();
+    }
+}
+
+static gboolean first_spare_timed_out(gpointer user_data)
+{
+    send_ready();
+    return G_SOURCE_REMOVE;
+}
 
 static gboolean create_spare_page(gpointer user_data)
 {
@@ -941,6 +977,8 @@ static gboolean create_spare_page(gpointer user_data)
     if (spare_page || !prewarm_enabled)
         return G_SOURCE_REMOVE;
     spare_page = create_page(800, 600, 1);
+    if (!ready_sent)
+        g_signal_connect(spare_page->web_view, "load-changed", G_CALLBACK(spare_page_load_changed), NULL);
     g_autoptr(GBytes) empty_document = g_bytes_new_static("<!doctype html>", 15);
     webkit_web_view_load_bytes(spare_page->web_view, empty_document, "text/html", "UTF-8", ARTIFACT_URL);
     TRACE("spare page started");
@@ -971,6 +1009,7 @@ static void open_page(gint64 request_id, JsonObject *command, GBytes *html)
         wpe_toplevel_scale_changed(toplevel, scale);
         wpe_toplevel_resize(toplevel, width, height);
         TRACE("open uses the spare page");
+        g_signal_handlers_disconnect_by_func(page->web_view, spare_page_load_changed, NULL);
     } else
         page = create_page(width, height, scale);
 
@@ -981,6 +1020,8 @@ static void open_page(gint64 request_id, JsonObject *command, GBytes *html)
     g_hash_table_insert(pages_by_id, &page->id, page);
     page->load_timeout = g_timeout_add(LOAD_TIMEOUT_MS, page_load_timed_out, page);
     webkit_web_view_load_bytes(page->web_view, html, "text/html", "UTF-8", ARTIFACT_URL);
+    /* the next page's web process starts while this one loads */
+    schedule_spare_page();
 }
 
 /* ------------------------------------------------------------------------ */
@@ -1400,22 +1441,14 @@ int main(int argc, char **argv)
     pages_by_id = g_hash_table_new_full(g_int64_hash, g_int64_equal, NULL, page_value_free);
     input_buffer = g_string_new(NULL);
 
-    {
-        g_autoptr(JsonBuilder) builder = json_builder_new();
-        json_builder_begin_object(builder);
-        json_builder_set_member_name(builder, "event");
-        json_builder_add_string_value(builder, "ready");
-        json_builder_set_member_name(builder, "pid");
-        json_builder_add_int_value(builder, getpid());
-        json_builder_set_member_name(builder, "webkitVersion");
-        g_autofree char *version = g_strdup_printf("%u.%u.%u", webkit_get_major_version(), webkit_get_minor_version(), webkit_get_micro_version());
-        json_builder_add_string_value(builder, version);
-        send_message(builder, NULL, 0);
-    }
 
     if (g_strcmp0(g_getenv("CUELOOP_WPE_PREWARM"), "0") == 0)
         prewarm_enabled = FALSE;
-    schedule_spare_page();
+    if (prewarm_enabled) {
+        create_spare_page(NULL);
+        g_timeout_add(FIRST_SPARE_READY_TIMEOUT_MS, first_spare_timed_out, NULL);
+    } else
+        send_ready();
 
     GIOChannel *channel = g_io_channel_unix_new(STDIN_FILENO);
     g_io_add_watch(channel, G_IO_IN | G_IO_HUP | G_IO_ERR, stdin_ready, NULL);
