@@ -1,20 +1,17 @@
 /**
- * The WPE WebKit adapter (Linux only, experimental): drives
- * `cueloop-wpe-helper`, a small native process built on the WPEPlatform API,
- * inside a WPE runtime root through bubblewrap. The helper's capture view keeps
- * every buffer WebKit renders and copies only its damaged rows, so a capture
- * encodes a retained frame instead of asking the web process for a screenshot.
+ * The WPE WebKit adapter (Linux): drives `cueloop-wpe-helper`, a small native
+ * process built on the WPEPlatform API, through bubblewrap (see wpe-runtime.ts
+ * for where WebKit comes from). The helper's capture view keeps every buffer
+ * WebKit renders and copies only its damaged rows, so a capture encodes a
+ * retained frame instead of asking the web process for a screenshot.
  *
- * Isolation is layered: the runtime root is mounted read-only in its own user,
- * PID, IPC and network namespaces (the engine has no network at all, only
- * loopback, and the artifact arrives over a pipe), WebKit's own bubblewrap
- * sandbox stays on around its web process, and inside the page every request
- * other than the artifact is blocked by a content filter and a dead proxy.
+ * Isolation is layered: system files are mounted read-only in fresh user,
+ * PID, IPC and network namespaces (the engine has no network at all, and the
+ * artifact arrives over a pipe), WebKit's own bubblewrap sandbox stays on
+ * around each web process, and inside the page every request other than the
+ * artifact is blocked by a content filter and a dead proxy.
  */
 
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import * as v from "valibot";
 import {
   nextPaintScript,
@@ -31,6 +28,17 @@ import type {
   EnginePage,
   EnginePageOptions,
 } from "../types";
+import {
+  ensureWpeHelper,
+  findWpeRuntime,
+  HOST_FONT_DIRECTORIES,
+  MINIMUM_WPE_WEBKIT_VERSION,
+  type WpeRuntime,
+  WpeUnavailableError,
+  wpeHelperCommand,
+} from "./wpe-runtime";
+
+export { findWpeRuntime, type WpeRuntime, WpeUnavailableError } from "./wpe-runtime";
 
 const SETTLE_LIMIT_MS = 300;
 const DEFAULT_CLOSE_TIMEOUT_MS = 3_000;
@@ -40,17 +48,6 @@ const KILL_CONFIRM_TIMEOUT_MS = 2_000;
 /** A deadline that never keeps the host process alive on its own. */
 function delay(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds).unref());
-}
-
-/** No usable WPE runtime (Linux, bubblewrap, runtime root and helper) was found. */
-export class WpeUnavailableError extends Error {
-  override readonly name = "WpeUnavailableError";
-}
-
-export interface WpeRuntime {
-  /** Directory holding `rootfs/` (a Linux root with WPE WebKit 2.54) and `bin/cueloop-wpe-helper`. */
-  root: string;
-  bubblewrapPath: string;
 }
 
 export interface WpeEngineOptions {
@@ -70,91 +67,6 @@ export interface WpeFrameEvent {
   damagedPixels: number;
   damage: [number, number, number, number][];
 }
-
-function findOnPath(executable: string): string | null {
-  for (const directory of (process.env.PATH ?? "").split(":")) {
-    const candidate = join(directory, executable);
-
-    if (directory && existsSync(candidate)) return candidate;
-  }
-
-  return null;
-}
-
-/** The WPE runtime from `CUELOOP_WPE_RUNTIME` or `~/.local/cueloop-wpe-runtime`, or null. */
-export function findWpeRuntime(): WpeRuntime | null {
-  if (process.platform !== "linux") return null;
-
-  const root = process.env.CUELOOP_WPE_RUNTIME ?? join(homedir(), ".local", "cueloop-wpe-runtime");
-  const bubblewrapPath = findOnPath("bwrap");
-
-  if (!bubblewrapPath) return null;
-
-  if (!existsSync(join(root, "rootfs", "usr")) || !existsSync(join(root, "bin", "cueloop-wpe-helper"))) {
-    return null;
-  }
-
-  return { root, bubblewrapPath };
-}
-
-/** The bubblewrap command line that starts the helper inside the runtime root. */
-export function wpeHelperCommand(
-  runtime: WpeRuntime,
-  hostFontDirectories: string[],
-): string[] {
-  const fontMounts = hostFontDirectories.flatMap((directory) =>
-    existsSync(directory) ? ["--ro-bind", directory, directory] : [],
-  );
-  // a font cache built by the runtime's own fontconfig for those fonts (setup-runtime.sh);
-  // without it every new web process rescans every font before its first layout
-  const fontCache = join(runtime.root, "fontconfig-cache");
-  const fontCacheMount = existsSync(fontCache) ? ["--ro-bind", fontCache, "/var/cache/fontconfig"] : [];
-
-  return [
-    runtime.bubblewrapPath,
-    "--ro-bind", join(runtime.root, "rootfs"), "/",
-    "--ro-bind", join(runtime.root, "bin"), "/opt",
-    ...fontMounts,
-    ...fontCacheMount,
-    // WebKit's own sandbox mounts parts of /sys for its web process
-    "--ro-bind", "/sys", "/sys",
-    "--dev", "/dev",
-    "--proc", "/proc",
-    "--tmpfs", "/tmp",
-    "--tmpfs", "/run",
-    "--dir", "/tmp/home",
-    "--dir", "/run/user",
-    "--unshare-user",
-    "--unshare-pid",
-    "--unshare-ipc",
-    "--unshare-uts",
-    "--unshare-net",
-    "--unshare-cgroup",
-    "--die-with-parent",
-    "--clearenv",
-    "--setenv", "HOME", "/tmp/home",
-    "--setenv", "XDG_RUNTIME_DIR", "/tmp/home",
-    "--setenv", "XDG_CACHE_HOME", "/tmp/home/cache",
-    "--setenv", "XDG_DATA_HOME", "/tmp/home/data",
-    "--setenv", "LANG", "C.UTF-8",
-    "--setenv", "PATH", "/usr/bin:/bin",
-    // no accessibility bus exists inside the namespace
-    "--setenv", "NO_AT_BRIDGE", "1",
-    // Skia rasterizes on the CPU into the SHM buffers the capture view reads;
-    // the GL path through Mesa's software rasterizer is slower and larger
-    "--setenv", "WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1",
-    // the compositor still draws through Mesa's software rasterizer; one
-    // rasterizer thread costs less CPU per frame than a pool for UI frames
-    "--setenv", "LP_NUM_THREADS", "1",
-    ...(process.env.CUELOOP_WPE_EXTRA_ENV ?? "")
-      .split(",")
-      .filter(Boolean)
-      .flatMap((pair) => ["--setenv", pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)]),
-    "/opt/cueloop-wpe-helper",
-  ];
-}
-
-const HOST_FONT_DIRECTORIES = ["/usr/share/fonts", "/etc/fonts"];
 
 const DamageRectangleSchema = v.tuple([v.number(), v.number(), v.number(), v.number()]);
 
@@ -379,9 +291,11 @@ export async function launchWpeEngine(options: WpeEngineOptions = {}): Promise<W
 
   if (!runtime) {
     throw new WpeUnavailableError(
-      "no WPE runtime was found; build one with packages/browser/native/wpe/setup-runtime.sh (Linux only)",
+      `no WPE runtime was found: install WPE WebKit ${MINIMUM_WPE_WEBKIT_VERSION}+ with its development files and bubblewrap, or build a runtime root with packages/browser/native/wpe/setup-runtime.sh (Linux only)`,
     );
   }
+
+  await ensureWpeHelper(runtime);
 
   const command = wpeHelperCommand(
     runtime,

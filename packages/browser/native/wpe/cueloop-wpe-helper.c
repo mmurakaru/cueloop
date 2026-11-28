@@ -175,12 +175,15 @@ struct _Page {
     gint64 open_request_id;
     guint load_timeout;
     gboolean loaded;
+    guint first_frame_timeout;
     guint pressed_buttons;
     WebKitOptionMenu *option_menu;
     int option_menu_index;
     WebKitRectangle option_menu_rect;
     gboolean closed;
 };
+
+static void page_reply_open(Page *page, const char *error);
 
 static void page_finish_capture(Page *page, PendingCapture *capture);
 
@@ -335,6 +338,8 @@ static gboolean capture_view_render_buffer(WPEView *view, WPEBuffer *buffer, con
         TRACE("page %ld frame %lu damaged %lu", (long)page->id, (unsigned long)page->frame_sequence, (unsigned long)damaged_pixels);
         page->damaged_pixels_total += damaged_pixels;
         emit_frame_event(page, damage_rects, n_damage_rects, width, height, damaged_pixels);
+        if (page->loaded && page->open_request_id)
+            page_reply_open(page, NULL);
     }
 
     g_set_object(&self->pending_buffer, buffer);
@@ -660,6 +665,8 @@ static void page_destroy(Page *page)
     g_ptr_array_unref(page->pending_captures);
     if (page->load_timeout)
         g_source_remove(page->load_timeout);
+    if (page->first_frame_timeout)
+        g_source_remove(page->first_frame_timeout);
     if (page->option_menu) {
         webkit_option_menu_close(page->option_menu);
         g_clear_object(&page->option_menu);
@@ -691,6 +698,10 @@ static void page_reply_open(Page *page, const char *error)
         g_source_remove(page->load_timeout);
         page->load_timeout = 0;
     }
+    if (page->first_frame_timeout) {
+        g_source_remove(page->first_frame_timeout);
+        page->first_frame_timeout = 0;
+    }
     if (error) {
         reply_error(request_id, error);
         g_hash_table_remove(pages_by_id, &page->id);
@@ -702,6 +713,17 @@ static void page_reply_open(Page *page, const char *error)
     json_builder_set_member_name(builder, "webProcessPid");
     json_builder_add_int_value(builder, 0);
     send_message(builder, NULL, 0);
+}
+
+/* a page that never draws (nothing visible changed) still opens */
+#define FIRST_FRAME_TIMEOUT_MS 500
+
+static gboolean page_first_frame_timed_out(gpointer user_data)
+{
+    Page *page = user_data;
+    page->first_frame_timeout = 0;
+    page_reply_open(page, NULL);
+    return G_SOURCE_REMOVE;
 }
 
 static gboolean page_load_timed_out(gpointer user_data)
@@ -717,7 +739,15 @@ static void page_load_changed(WebKitWebView *web_view, WebKitLoadEvent load_even
     TRACE("page %ld load event %d uri %s", (long)page->id, load_event, webkit_web_view_get_uri(web_view));
     if (load_event == WEBKIT_LOAD_FINISHED && !page->loaded && g_strcmp0(webkit_web_view_get_uri(web_view), ARTIFACT_URL) == 0) {
         page->loaded = TRUE;
-        page_reply_open(page, NULL);
+        /*
+         * Open answers once the loaded page has also drawn: a view shown moments
+         * ago (a spare page) drops wheel input until its first frame, and the
+         * first capture needs that frame anyway.
+         */
+        if (page->frame_sequence > 0)
+            page_reply_open(page, NULL);
+        else
+            page->first_frame_timeout = g_timeout_add(FIRST_FRAME_TIMEOUT_MS, page_first_frame_timed_out, page);
     }
 }
 

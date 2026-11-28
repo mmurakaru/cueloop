@@ -182,7 +182,7 @@ describe.skipIf(runtime === null)("WPE engine lifecycle", () => {
 });
 
 test("a missing runtime reports the engine as unavailable", async () => {
-  const missing = { root: "/nonexistent/cueloop-wpe-runtime", bubblewrapPath: "/usr/bin/true" };
+  const missing = { kind: "root" as const, root: "/nonexistent/cueloop-wpe-runtime", bubblewrapPath: "/usr/bin/true" };
 
   await expect(launchWpeEngine({ runtime: missing, closeTimeoutMs: 200 })).rejects.toBeInstanceOf(WpeUnavailableError);
 });
