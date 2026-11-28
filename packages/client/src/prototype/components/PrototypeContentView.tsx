@@ -408,7 +408,11 @@ function PrototypeContentViewImpl({
     });
   };
 
-  const onRegionScroll = (event: { x: number; y: number; scroll?: { direction: string } }): void => {
+  const onRegionScroll = (event: {
+    x: number;
+    y: number;
+    scroll?: { direction: string };
+  }): void => {
     const browser = browserRef.current;
     const point = cssPointOf(event);
 
@@ -495,7 +499,9 @@ function PrototypeContentViewImpl({
           }}
         >
           <text fg={interacting ? tokens.text : tokens.textDim}>
-            {interacting ? "interacting with the page - esc to annotate" : "click annotates - i interact"}
+            {interacting
+              ? "interacting with the page - esc to annotate"
+              : "click annotates - i interact"}
           </text>
         </box>
       ) : null}

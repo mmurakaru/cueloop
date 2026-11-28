@@ -1,4 +1,3 @@
-import * as v from "valibot";
 import type {
   BrowserArtifact,
   BrowserEngine,
@@ -12,23 +11,6 @@ import type {
   CssPoint,
   EnginePage,
 } from "./types";
-
-const MAX_SELECTOR_LENGTH = 1024;
-const MAX_QUOTE_LENGTH = 80;
-const MAX_RAW_QUOTE_LENGTH = 100_000;
-
-const FiniteSchema = v.pipe(v.number(), v.finite());
-const ExtentSchema = v.pipe(v.number(), v.finite(), v.minValue(0));
-// Page script controls the DOM bridge's answer, so only a well-formed target crosses into cueloop.
-const TargetSchema = v.object({
-  selector: v.pipe(v.string(), v.minLength(1), v.maxLength(MAX_SELECTOR_LENGTH)),
-  quote: v.pipe(
-    v.string(),
-    v.maxLength(MAX_RAW_QUOTE_LENGTH),
-    v.transform((quote) => quote.replace(/\s+/g, " ").trim().slice(0, MAX_QUOTE_LENGTH).trim()),
-  ),
-  rect: v.object({ x: FiniteSchema, y: FiniteSchema, width: ExtentSchema, height: ExtentSchema }),
-});
 
 export const DEFAULT_BROWSER_LIMITS: BrowserLimits = {
   maxArtifactBytes: 8 * 1024 * 1024,
@@ -157,7 +139,7 @@ class PageSession implements BrowserSession {
   private capturing = false;
   private captureRequested = false;
   private closing: Promise<void> | null = null;
-  private failure: unknown = null;
+  private failure: Error | null = null;
   private readonly expiry: ReturnType<typeof setTimeout>;
 
   constructor(
@@ -210,6 +192,7 @@ class PageSession implements BrowserSession {
         seen = latest.sequence;
         yield latest;
       } else {
+        // eslint-disable-next-line no-await-in-loop -- a reader waits for the next capture, one at a time
         await new Promise<void>((resolve) => this.waiters.add(resolve));
       }
     }
@@ -239,12 +222,13 @@ class PageSession implements BrowserSession {
       try {
         while (this.captureRequested) {
           this.captureRequested = false;
+          // eslint-disable-next-line no-await-in-loop -- captures are serial by design: one in flight
           await this.snapshot();
         }
       } catch (error) {
         // a capture racing close has nobody left to show its frame to
         if (!this.closed) {
-          this.failure = error;
+          this.failure = error instanceof Error ? error : new Error(String(error));
           this.wakeFrameReaders();
         }
       } finally {
@@ -255,9 +239,8 @@ class PageSession implements BrowserSession {
 
   async targetAt(point: CssPoint): Promise<BrowserTarget | null> {
     this.assertOpen();
-    const parsed = v.safeParse(TargetSchema, await this.page.targetAt(point));
 
-    return parsed.success ? parsed.output : null;
+    return this.page.targetAt(point);
   }
 
   close(): Promise<void> {

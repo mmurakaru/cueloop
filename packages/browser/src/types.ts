@@ -76,11 +76,11 @@ export interface EnginePageOptions extends BrowserSessionOptions {
   artifact: BrowserArtifact;
 }
 
-/** One open page of an engine. `targetAt` returns untrusted page data the session validates. */
+/** One open page of an engine. `targetAt` answers are parsed with `BrowserTargetSchema`. */
 export interface EnginePage {
   capture(): Promise<Uint8Array>;
   dispatch(input: BrowserInput): Promise<void>;
-  targetAt(point: CssPoint): Promise<unknown>;
+  targetAt(point: CssPoint): Promise<BrowserTarget | null>;
   close(): Promise<void>;
 }
 

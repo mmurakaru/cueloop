@@ -4,6 +4,7 @@ import type {
   BrowserEngine,
   BrowserEngineLauncher,
   BrowserInput,
+  BrowserTarget,
   EnginePage,
   EnginePageOptions,
 } from "@cueloop/browser";
@@ -33,7 +34,7 @@ export class FakeBrowserPage implements EnginePage {
     this.inputs.push(input);
   }
 
-  async targetAt(): Promise<unknown> {
+  async targetAt(): Promise<BrowserTarget | null> {
     return this.engine.target;
   }
 
@@ -45,7 +46,7 @@ export class FakeBrowserPage implements EnginePage {
 export class FakeBrowserEngine implements BrowserEngine {
   connected = true;
   closed = 0;
-  target: unknown = null;
+  target: BrowserTarget | null = null;
   readonly pages: FakeBrowserPage[] = [];
 
   readonly launch: BrowserEngineLauncher = async () => {

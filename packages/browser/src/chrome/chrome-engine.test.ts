@@ -14,7 +14,7 @@ const chromeExecutable = findChromeExecutable();
 const VIEWPORT = { width: 640, height: 400, deviceScaleFactor: 1 };
 const encoder = new TextEncoder();
 
-function pngSize(png: Uint8Array): { width: number; height: number } {
+function pngSize(png: Uint8Array) {
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
 
   return { width: view.getUint32(16), height: view.getUint32(20) };
@@ -41,7 +41,9 @@ function processTable(): ProcessEntry[] {
 /** Every process descended from a browser launched on a cueloop profile directory. */
 function engineProcessTree(): ProcessEntry[] {
   const table = processTable();
-  const tree = table.filter((entry) => entry.args.includes("--user-data-dir=" + tmpProfilePrefix()));
+  const tree = table.filter((entry) =>
+    entry.args.includes("--user-data-dir=" + tmpProfilePrefix()),
+  );
   let grew = true;
 
   while (grew) {
@@ -67,18 +69,22 @@ async function waitForQuote(
   session: BrowserSession,
   point: CssPoint,
   done: (quote: string) => boolean,
+  deadline = Date.now() + 10_000,
 ): Promise<string> {
-  const deadline = Date.now() + 10_000;
+  const quote = (await quoteAt(session, point)) ?? "";
 
-  while (Date.now() < deadline) {
-    const quote = (await quoteAt(session, point)) ?? "";
+  if (done(quote)) return quote;
 
-    if (done(quote)) return quote;
+  if (Date.now() > deadline) throw new Error("page never finished its report");
 
-    await Bun.sleep(50);
-  }
+  await Bun.sleep(50);
 
-  throw new Error("page never finished its report");
+  return waitForQuote(session, point, done, deadline);
+}
+
+async function clickAt(session: BrowserSession, point: CssPoint): Promise<void> {
+  await session.dispatch({ type: "pointer-down", point, button: "left" });
+  await session.dispatch({ type: "pointer-up", point, button: "left" });
 }
 
 async function quoteAt(session: BrowserSession, point: CssPoint): Promise<string | undefined> {
@@ -124,10 +130,9 @@ describe.skipIf(!chromeExecutable)("installed Chrome adapter", () => {
 
     try {
       // Act
-      for (let click = 0; click < 3; click += 1) {
-        await session.dispatch({ type: "pointer-down", point: button, button: "left" });
-        await session.dispatch({ type: "pointer-up", point: button, button: "left" });
-      }
+      await clickAt(session, button);
+      await clickAt(session, button);
+      await clickAt(session, button);
 
       // Assert
       expect(await quoteAt(session, button)).toBe("Done");
@@ -153,8 +158,7 @@ describe.skipIf(!chromeExecutable)("installed Chrome adapter", () => {
 
     try {
       // Act - click into the field, type, fix a typo, then press Enter
-      await session.dispatch({ type: "pointer-down", point: field, button: "left" });
-      await session.dispatch({ type: "pointer-up", point: field, button: "left" });
+      await clickAt(session, field);
       await session.dispatch({ type: "text", text: "ada@example.comm" });
       await session.dispatch({ type: "key-down", key: "Backspace" });
       await session.dispatch({ type: "key-up", key: "Backspace" });
@@ -291,6 +295,26 @@ describe.skipIf(!chromeExecutable)("installed Chrome adapter", () => {
     }
   });
 
+  test("targets the page shapes are parsed: an oversized selector is no target, a long quote is capped", async () => {
+    // Arrange - page content controls what the DOM bridge reads
+    const session = await open(`
+      <style>body{margin:0} div{height:100px}</style>
+      <div id="${"x".repeat(5000)}"></div>
+      <div class="notes">${"word ".repeat(200)}</div>`);
+
+    try {
+      // Act
+      const oversized = await session.targetAt({ x: 20, y: 50 });
+      const long = await session.targetAt({ x: 20, y: 150 });
+
+      // Assert
+      expect(oversized).toBeNull();
+      expect(long?.quote).toBe("word ".repeat(16).trim());
+    } finally {
+      await session.close();
+    }
+  });
+
   test("every browser process runs with the sandbox enabled", async () => {
     // Arrange
     const session = await open("<p>sandboxed</p>");
@@ -306,11 +330,11 @@ describe.skipIf(!chromeExecutable)("installed Chrome adapter", () => {
       expect(tree.filter((entry) => entry.args.includes("--no-sandbox"))).toEqual([]);
 
       if (process.platform === "linux") {
-        for (const renderer of renderers) {
-          const status = await Bun.file(`/proc/${renderer.pid}/status`).text();
+        const statuses = await Promise.all(
+          renderers.map((renderer) => Bun.file(`/proc/${renderer.pid}/status`).text()),
+        );
 
-          expect(status).toMatch(/^Seccomp:\s+2$/m);
-        }
+        for (const status of statuses) expect(status).toMatch(/^Seccomp:\s+2$/m);
       }
     } finally {
       await session.close();

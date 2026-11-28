@@ -16,23 +16,24 @@ export interface TerminalKey {
   option?: boolean;
 }
 
-const NAMED_KEYS: Record<string, string> = {
-  return: "Enter",
-  enter: "Enter",
-  linefeed: "Enter",
-  backspace: "Backspace",
-  delete: "Delete",
-  tab: "Tab",
-  space: " ",
-  up: "ArrowUp",
-  down: "ArrowDown",
-  left: "ArrowLeft",
-  right: "ArrowRight",
-  home: "Home",
-  end: "End",
-  pageup: "PageUp",
-  pagedown: "PageDown",
-};
+/** Terminal key names -> DOM key values. */
+const NAMED_KEYS = new Map([
+  ["return", "Enter"],
+  ["enter", "Enter"],
+  ["linefeed", "Enter"],
+  ["backspace", "Backspace"],
+  ["delete", "Delete"],
+  ["tab", "Tab"],
+  ["space", " "],
+  ["up", "ArrowUp"],
+  ["down", "ArrowDown"],
+  ["left", "ArrowLeft"],
+  ["right", "ArrowRight"],
+  ["home", "Home"],
+  ["end", "End"],
+  ["pageup", "PageUp"],
+  ["pagedown", "PageDown"],
+]);
 
 function modifiersOf(key: TerminalKey): KeyModifiers | undefined {
   const modifiers: KeyModifiers = {};
@@ -62,7 +63,7 @@ function press(key: string, modifiers: KeyModifiers | undefined): BrowserInput[]
 
 /** The browser input one terminal key event stands for; empty when it has no page meaning. */
 export function terminalKeyToBrowserInput(key: TerminalKey): BrowserInput[] {
-  const named = NAMED_KEYS[key.name];
+  const named = NAMED_KEYS.get(key.name);
   const chorded = key.ctrl || key.meta || key.option === true;
 
   if (named) return press(named, modifiersOf(key));

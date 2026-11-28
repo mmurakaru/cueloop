@@ -4,6 +4,7 @@ import type {
   BrowserEngine,
   BrowserFrame,
   BrowserInput,
+  BrowserTarget,
   EnginePage,
   EnginePageOptions,
 } from "./types";
@@ -38,7 +39,7 @@ class FakeEngine implements BrowserEngine {
   launches = 0;
   closed = 0;
   pages: FakePage[] = [];
-  targetData: unknown = null;
+  targetData: BrowserTarget | null = null;
   firstCaptureFailure: Error | null = null;
 
   async openPage(options: EnginePageOptions): Promise<EnginePage> {
@@ -87,7 +88,7 @@ class FakePage implements EnginePage {
     this.inputs.push(describeInput(input));
   }
 
-  async targetAt(): Promise<unknown> {
+  async targetAt(): Promise<BrowserTarget | null> {
     return this.engine.targetData;
   }
 
@@ -162,20 +163,19 @@ describe("browser session", () => {
     const session = await browser.open(artifact("<input>"), { viewport: VIEWPORT });
     const frames = session.frames()[Symbol.asyncIterator]();
     const page = engine.pages[0]!;
-    let releaseCapture = (): void => undefined;
+    const gate = Promise.withResolvers<void>();
 
     await nextFrame(frames);
-    page.captureGate = new Promise((resolve) => (releaseCapture = resolve));
+    page.captureGate = gate.promise;
 
     // Act
     await session.dispatch({ type: "text", text: "a" });
     await session.dispatch({ type: "text", text: "b" });
     await session.dispatch({ type: "text", text: "c" });
     page.captureGate = null;
-    releaseCapture();
-    let frame = await nextFrame(frames);
-
-    while (paintOf(frame).inputs.length < 3) frame = await nextFrame(frames);
+    gate.resolve();
+    const first = await nextFrame(frames);
+    const frame = paintOf(first).inputs.length < 3 ? await nextFrame(frames) : first;
 
     // Assert - the stale "a"-only capture is replaced, and the burst cost one
     // follow-up capture rather than one per keystroke
@@ -183,7 +183,7 @@ describe("browser session", () => {
     expect(page.captures).toBe(3);
   });
 
-  test("targetAt returns the element the page reports under a point", async () => {
+  test("targetAt returns the element the engine reports under a point", async () => {
     // Arrange
     openBrowser();
     const session = await browser.open(artifact("<div class='card'>Pro</div>"), {
@@ -204,53 +204,6 @@ describe("browser session", () => {
       selector: "main > div.card",
       quote: "Pro",
       rect: { x: 40, y: 80, width: 320, height: 200 },
-    });
-  });
-
-  test("targetAt rejects page data that is not a well-formed target", async () => {
-    // Arrange - the page's script controls what comes back, so treat it as hostile
-    openBrowser();
-    const session = await browser.open(artifact("<p>x</p>"), { viewport: VIEWPORT });
-    const malformed: unknown[] = [
-      "main > p",
-      { selector: "", quote: "x", rect: { x: 0, y: 0, width: 1, height: 1 } },
-      { selector: "p", quote: 42, rect: { x: 0, y: 0, width: 1, height: 1 } },
-      { selector: "p", quote: "x", rect: { x: Number.NaN, y: 0, width: 1, height: 1 } },
-      { selector: "p", quote: "x", rect: { x: 0, y: 0, width: -5, height: 1 } },
-      { selector: "p".repeat(5000), quote: "x", rect: { x: 0, y: 0, width: 1, height: 1 } },
-    ];
-    const results: unknown[] = [];
-
-    // Act
-    for (const data of malformed) {
-      engine.targetData = data;
-      results.push(await session.targetAt({ x: 1, y: 1 }));
-    }
-
-    // Assert
-    expect(results).toEqual([null, null, null, null, null, null]);
-  });
-
-  test("targetAt trims a long quote and drops fields the page added", async () => {
-    // Arrange
-    openBrowser();
-    const session = await browser.open(artifact("<p>x</p>"), { viewport: VIEWPORT });
-
-    engine.targetData = {
-      selector: "main > p",
-      quote: "word ".repeat(100),
-      rect: { x: 1, y: 2, width: 3, height: 4, extra: "ignored" },
-      onclick: "steal()",
-    };
-
-    // Act
-    const target = await session.targetAt({ x: 1, y: 1 });
-
-    // Assert
-    expect(target).toEqual({
-      selector: "main > p",
-      quote: "word word word word word word word word word word word word word word word word",
-      rect: { x: 1, y: 2, width: 3, height: 4 },
     });
   });
 

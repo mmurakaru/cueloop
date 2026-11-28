@@ -7,9 +7,12 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as v from "valibot";
+import { BrowserTargetSchema } from "../target";
 import type {
   BrowserEngine,
   BrowserInput,
+  BrowserTarget,
   CssPoint,
   EnginePage,
   EnginePageOptions,
@@ -29,6 +32,9 @@ type PuppeteerBrowser = Awaited<ReturnType<PuppeteerModule["default"]["launch"]>
 type PuppeteerPage = Awaited<ReturnType<PuppeteerBrowser["newPage"]>>;
 type CdpSession = Awaited<ReturnType<PuppeteerPage["createCDPSession"]>>;
 type KeyInput = Parameters<PuppeteerPage["keyboard"]["down"]>[0];
+type BridgeArgument = number | string;
+/** A self-contained function serialized into the page's isolated world. */
+type BridgeScript = { toString(): string };
 
 /** The isolated origin artifacts are served from; it never resolves on any network. */
 const ARTIFACT_ORIGIN = "https://artifact.cueloop.invalid";
@@ -163,7 +169,10 @@ async function killProcessGroup(groupId: number): Promise<void> {
 
   const deadline = Date.now() + KILL_CONFIRM_TIMEOUT_MS;
 
-  while (processGroupAlive(groupId) && Date.now() < deadline) await Bun.sleep(20);
+  while (processGroupAlive(groupId) && Date.now() < deadline) {
+    // eslint-disable-next-line no-await-in-loop -- polling until the kernel reaps the group
+    await Bun.sleep(20);
+  }
 }
 
 export async function launchChromeEngine(
@@ -273,19 +282,19 @@ class ChromeEngine implements BrowserEngine {
 
     await cdp.send("Browser.setDownloadBehavior", { behavior: "deny", browserContextId });
     await Promise.all(
-      DENIED_PERMISSIONS.map((name) =>
-        cdp
-          .send("Browser.setPermission", {
+      DENIED_PERMISSIONS.map(async (name) => {
+        try {
+          await cdp.send("Browser.setPermission", {
             permission: { name },
             setting: "denied",
             origin: ARTIFACT_ORIGIN,
             browserContextId,
-          })
-          .catch((error: unknown) => {
-            // an older Chrome that does not know a permission cannot grant it either
-            if (!String(error).includes("Invalid PermissionDescriptor name")) throw error;
-          }),
-      ),
+          });
+        } catch (error) {
+          // an older Chrome that does not know a permission cannot grant it either
+          if (!String(error).includes("Invalid PermissionDescriptor name")) throw error;
+        }
+      }),
     );
   }
 
@@ -344,14 +353,21 @@ class ChromePage implements EnginePage {
 
         return;
       case "key-down":
-        for (const modifier of heldModifierKeys(input.modifiers)) await keyboard.down(modifier);
+        for (const modifier of heldModifierKeys(input.modifiers)) {
+          // eslint-disable-next-line no-await-in-loop -- modifiers go down in order, before the key
+          await keyboard.down(modifier);
+        }
 
         // SAFETY: an unknown DOM key value is rejected by puppeteer's key table with a thrown error
         return keyboard.down(input.key as KeyInput);
       case "key-up":
+        // SAFETY: an unknown DOM key value is rejected by puppeteer's key table with a thrown error
         await keyboard.up(input.key as KeyInput);
 
-        for (const modifier of heldModifierKeys(input.modifiers)) await keyboard.up(modifier);
+        for (const modifier of heldModifierKeys(input.modifiers)) {
+          // eslint-disable-next-line no-await-in-loop -- modifiers come up in order, after the key
+          await keyboard.up(modifier);
+        }
 
         return;
       case "text":
@@ -361,23 +377,20 @@ class ChromePage implements EnginePage {
     }
   }
 
-  async targetAt(point: CssPoint): Promise<unknown> {
-    return this.runInBridge(targetAtScript, point.x, point.y);
+  async targetAt(point: CssPoint): Promise<BrowserTarget | null> {
+    const answer = await this.callBridge(targetAtScript, [point.x, point.y], true);
+    const parsed = v.safeParse(BrowserTargetSchema, answer.value);
+
+    return parsed.success ? parsed.output : null;
   }
 
-  /** Call a serialized bridge function in the main frame's isolated world and return its value. */
-  async runInBridge<Args extends unknown[]>(
-    script: (...args: Args) => unknown,
-    ...args: Args
-  ): Promise<unknown> {
-    return (await this.callInBridge(script, args, true)).value;
+  /** Run a serialized bridge function for its effect on the page. */
+  async runInBridge(script: BridgeScript, ...args: BridgeArgument[]): Promise<void> {
+    await this.callBridge(script, args, true);
   }
 
-  private async callInBridge<Args extends unknown[]>(
-    script: (...args: Args) => unknown,
-    args: Args,
-    returnByValue: boolean,
-  ) {
+  /** Call a serialized bridge function in a fresh isolated world of the main frame. */
+  private async callBridge(script: BridgeScript, args: BridgeArgument[], returnByValue: boolean) {
     const { frameTree } = await this.cdp.send("Page.getFrameTree");
     const { executionContextId } = await this.cdp.send("Page.createIsolatedWorld", {
       frameId: frameTree.frame.id,
@@ -403,7 +416,7 @@ class ChromePage implements EnginePage {
     if (!focused) {
       if (parked) return;
 
-      this.parkedFocus = (await this.callInBridge(parkFocusScript, [], false)).objectId ?? null;
+      this.parkedFocus = (await this.callBridge(parkFocusScript, [], false)).objectId ?? null;
 
       return;
     }
@@ -415,6 +428,7 @@ class ChromePage implements EnginePage {
       .send("Runtime.callFunctionOn", {
         objectId: parked,
         functionDeclaration: restoreFocusScript.toString(),
+        arguments: [{ objectId: parked }],
       })
       .catch(() => undefined);
     await this.cdp.send("Runtime.releaseObject", { objectId: parked }).catch(() => undefined);

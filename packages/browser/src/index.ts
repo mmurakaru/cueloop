@@ -25,3 +25,4 @@ export {
   type Browser,
   type BrowserOptions,
 } from "./browser";
+export { BrowserTargetSchema } from "./target";

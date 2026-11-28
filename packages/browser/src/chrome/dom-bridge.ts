@@ -135,9 +135,9 @@ export function parkFocusScript(): Element | null {
   return focused;
 }
 
-/** Called with the parked element as `this`; skipped once the page has removed it. */
-export function restoreFocusScript(this: HTMLElement): void {
-  if (this.isConnected) this.focus();
+/** Return keyboard focus to a parked element, unless the page has since removed it. */
+export function restoreFocusScript(parked: HTMLElement): void {
+  if (parked.isConnected) parked.focus();
 }
 
 /**
@@ -145,12 +145,12 @@ export function restoreFocusScript(this: HTMLElement): void {
  * `limitMs`, so a capture after input shows where the page settles rather
  * than a mid-transition frame. Infinite animations never hold a capture.
  */
-export function settleAnimationsScript(limitMs: number): Promise<unknown> {
+export async function settleAnimationsScript(limitMs: number): Promise<void> {
   const finite = document
     .getAnimations()
     .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime ?? 0));
 
-  return Promise.race([
+  await Promise.race([
     Promise.all(finite.map((animation) => animation.finished.catch(() => undefined))),
     new Promise((resolve) => setTimeout(resolve, limitMs)),
   ]);
