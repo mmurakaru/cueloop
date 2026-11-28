@@ -15,6 +15,7 @@ import { ImageRenderable, type Renderable } from "@opentui/core";
 import {
   isolateUserConfig,
   press,
+  pressKey,
   renderReadyApp,
   settle,
   typeText,
@@ -196,6 +197,38 @@ describe("prototype review", () => {
     expect(image!.source).toEqual(engine.page!.lastCapture!);
     expect(image!.width).toBeGreaterThan(0);
     expect(image!.height).toBeGreaterThan(0);
+  });
+
+  test("while interacting, tab, arrows and enter reach the page instead of moving between panes or Threads", async () => {
+    // Arrange - a second Thread in the list that enter would otherwise open
+    server.core.sessionCreate({
+      workspace: { repoRoot: "/repo", branch: "main" },
+      artifact: { type: "plan", content: "# Other plan\n\nOTHER PLAN BODY", meta: { title: "Other plan" } },
+    });
+    const setup = await renderApp();
+
+    await waitForState(setup, () => captures() > 0);
+    // open the Threads sidebar, the pane tab would otherwise move to
+    await setup.mockMouse.click(4, 0);
+    await waitForText(setup, "Other plan");
+    await press(setup, "i");
+    await waitForText(setup, "esc to annotate");
+
+    // Act
+    await pressKey(setup, "TAB");
+    await press(setup, "down");
+    await press(setup, "enter");
+    await waitForState(setup, () => pageInputs("key-up").length === 3);
+    await settle(setup);
+
+    // Assert - the page got both keys, and the prototype is still the open, interactive Thread
+    expect(pageInputs("key-down").map((input) => (input.type === "key-down" ? input.key : ""))).toEqual([
+      "Tab",
+      "ArrowDown",
+      "Enter",
+    ]);
+    expect(setup.captureCharFrame()).toContain("esc to annotate");
+    expect(setup.captureCharFrame()).not.toContain("OTHER PLAN BODY");
   });
 
   test("i hands the page the mouse and keyboard, and escape returns to annotating", async () => {

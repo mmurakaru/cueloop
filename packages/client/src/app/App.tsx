@@ -1129,6 +1129,9 @@ export function App({
 
     if (menuModalHandled(menuControl, key)) return;
 
+    // the interactive prototype page owns every key, tab and enter included, until escape
+    if (prototypeOwnsKeyboard) return;
+
     if (paneCycleRequested(key, overlay, menuOwnsKeyboard, threadComposing)) {
       return cyclePanes(Boolean(key.shift));
     }
@@ -1147,10 +1150,9 @@ export function App({
 
     if (threadSurfaceHandledKey(key)) return;
 
-    // A compose textarea or the interactive prototype page owns the keyboard while open: let it
-    // receive the keys instead of the global keymap acting on each letter (the prototype, and the
-    // bare-shell welcome playground).
-    if (prototypeOwnsKeyboard || welcomeComposing) return;
+    // A compose textarea owns the keyboard while open: let it receive the typed note instead of the
+    // global keymap acting on each letter (the bare-shell welcome playground).
+    if (welcomeComposing) return;
 
     if (menuDialog === "settings") return void handleSettingsKey(key.name);
 
