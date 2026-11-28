@@ -977,6 +977,8 @@ static gboolean create_spare_page(gpointer user_data)
     if (spare_page || !prewarm_enabled)
         return G_SOURCE_REMOVE;
     spare_page = create_page(800, 600, 1);
+    /* hidden, it draws no frame and holds no compositing buffers until it is used */
+    wpe_view_set_visible(spare_page->view, FALSE);
     if (!ready_sent)
         g_signal_connect(spare_page->web_view, "load-changed", G_CALLBACK(spare_page_load_changed), NULL);
     g_autoptr(GBytes) empty_document = g_bytes_new_static("<!doctype html>", 15);
@@ -1008,6 +1010,8 @@ static void open_page(gint64 request_id, JsonObject *command, GBytes *html)
         WPEToplevel *toplevel = wpe_view_get_toplevel(page->view);
         wpe_toplevel_scale_changed(toplevel, scale);
         wpe_toplevel_resize(toplevel, width, height);
+        wpe_view_set_visible(page->view, TRUE);
+        wpe_view_focus_in(page->view);
         TRACE("open uses the spare page");
         g_signal_handlers_disconnect_by_func(page->web_view, spare_page_load_changed, NULL);
     } else
