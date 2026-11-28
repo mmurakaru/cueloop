@@ -159,18 +159,63 @@ function processGroupAlive(groupId: number): boolean {
   }
 }
 
-/** SIGKILL a browser's whole process group (puppeteer launches it detached) and wait for it to go. */
-async function killProcessGroup(groupId: number): Promise<void> {
+function processAlive(pid: number): boolean {
   try {
-    process.kill(-groupId, "SIGKILL");
+    process.kill(pid, 0);
+
+    return true;
   } catch {
-    return;
+    return false;
+  }
+}
+
+/**
+ * Every process below the browser's main process. Some platforms start helper
+ * processes outside the main process group, and once the main process is gone
+ * they no longer point back to it, so the tree is read before close begins.
+ */
+function descendantPids(rootPid: number): number[] {
+  if (process.platform === "win32") return [];
+
+  const listing = Bun.spawnSync(["ps", "-axo", "pid=,ppid="]).stdout.toString();
+  const childrenByParent = new Map<number, number[]>();
+
+  for (const line of listing.split("\n")) {
+    const [pid, parentPid] = line.trim().split(/\s+/).map(Number);
+
+    if (!pid || parentPid === undefined) continue;
+
+    childrenByParent.set(parentPid, [...(childrenByParent.get(parentPid) ?? []), pid]);
   }
 
+  const found: number[] = [];
+  const pending = [rootPid];
+
+  while (pending.length > 0) {
+    const children = childrenByParent.get(pending.pop()!) ?? [];
+
+    found.push(...children);
+    pending.push(...children);
+  }
+
+  return found;
+}
+
+/** SIGKILL the browser's process group and every recorded helper, and wait for them to go. */
+async function killBrowserProcesses(groupId: number, helperPids: number[]): Promise<void> {
+  for (const target of [-groupId, ...helperPids]) {
+    try {
+      process.kill(target, "SIGKILL");
+    } catch {
+      // already gone
+    }
+  }
+
+  const anyAlive = (): boolean => processGroupAlive(groupId) || helperPids.some(processAlive);
   const deadline = Date.now() + KILL_CONFIRM_TIMEOUT_MS;
 
-  while (processGroupAlive(groupId) && Date.now() < deadline) {
-    // eslint-disable-next-line no-await-in-loop -- polling until the kernel reaps the group
+  while (anyAlive() && Date.now() < deadline) {
+    // eslint-disable-next-line no-await-in-loop -- polling until the kernel reaps the processes
     await Bun.sleep(20);
   }
 }
@@ -299,14 +344,22 @@ class ChromeEngine implements BrowserEngine {
   }
 
   close(): Promise<void> {
-    // Graceful close is bounded: past the deadline the exact process group is
-    // killed and confirmed gone, so no quit or failure path leaves Chrome behind.
+    // Graceful close is bounded: past the deadline the exact process group and
+    // the helpers recorded before close are killed and confirmed gone, so no
+    // quit or failure path leaves Chrome behind.
     this.closing ??= (async () => {
       const groupId = this.browser.process()?.pid;
+      const helperPids = groupId === undefined ? [] : descendantPids(groupId);
 
       await withinDeadline(this.browser.close(), this.closeTimeoutMs);
 
-      if (groupId !== undefined && processGroupAlive(groupId)) await killProcessGroup(groupId);
+      if (groupId !== undefined) {
+        const survivors = helperPids.filter(processAlive);
+
+        if (processGroupAlive(groupId) || survivors.length > 0) {
+          await killBrowserProcesses(groupId, survivors);
+        }
+      }
 
       rmSync(this.profileDirectory, { recursive: true, force: true });
     })();
