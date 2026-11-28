@@ -13,6 +13,8 @@ const VIEWPORT = { width: 800, height: 600, deviceScaleFactor: 1 };
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+const NO_MODIFIERS = { alt: false, control: false, meta: false, shift: false };
+
 /** What a fake page paints: its HTML and every input it has received, in order. */
 interface FakePaint {
   html: string;
@@ -64,6 +66,7 @@ class FakePage implements EnginePage {
   readonly html: string;
   captureGate: Promise<void> | null = null;
   captureFailure: Error | null = null;
+  slowInputTypes = new Set<BrowserInput["type"]>();
 
   constructor(
     private readonly engine: FakeEngine,
@@ -85,6 +88,8 @@ class FakePage implements EnginePage {
   }
 
   async dispatch(input: BrowserInput): Promise<void> {
+    if (this.slowInputTypes.has(input.type)) await Bun.sleep(20);
+
     this.inputs.push(describeInput(input));
   }
 
@@ -181,6 +186,23 @@ describe("browser session", () => {
     // follow-up capture rather than one per keystroke
     expect(paintOf(frame).inputs).toEqual(["text:a", "text:b", "text:c"]);
     expect(page.captures).toBe(3);
+  });
+
+  test("input reaches the page in the order it was sent, even when an earlier input is slow", async () => {
+    // Arrange
+    openBrowser();
+    const session = await browser.open(artifact("<p>x</p>"), { viewport: VIEWPORT });
+
+    engine.pages[0]!.slowInputTypes.add("key-down");
+
+    // Act - a caller that fires both without waiting, as a terminal key handler does
+    const pressed = session.dispatch({ type: "key-down", key: "Tab", modifiers: NO_MODIFIERS });
+    const released = session.dispatch({ type: "key-up", key: "Tab", modifiers: NO_MODIFIERS });
+
+    await Promise.all([pressed, released]);
+
+    // Assert
+    expect(engine.pages[0]!.inputs).toEqual(["key-down:Tab", "key-up:Tab"]);
   });
 
   test("targetAt returns the element the engine reports under a point", async () => {

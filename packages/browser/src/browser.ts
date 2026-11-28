@@ -140,6 +140,7 @@ class PageSession implements BrowserSession {
   private captureRequested = false;
   private closing: Promise<void> | null = null;
   private failure: Error | null = null;
+  private inputQueue: Promise<void> = Promise.resolve();
   private readonly expiry: ReturnType<typeof setTimeout>;
 
   constructor(
@@ -209,7 +210,12 @@ class PageSession implements BrowserSession {
       );
     }
 
-    await this.page.dispatch(input);
+    // inputs reach the page one at a time in call order, so a key-up can never
+    // overtake its key-down even when the caller does not wait between them
+    const delivered = this.inputQueue.then(() => this.page.dispatch(input));
+
+    this.inputQueue = delivered.catch(() => undefined);
+    await delivered;
     this.requestCapture();
   }
 
