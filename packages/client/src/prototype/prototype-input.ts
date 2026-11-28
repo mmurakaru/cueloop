@@ -35,6 +35,9 @@ const NAMED_KEYS = new Map([
   ["pagedown", "PageDown"],
 ]);
 
+// oxlint-disable-next-line no-control-regex -- matching control characters is the point
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
+
 function modifiersOf(key: TerminalKey): KeyModifiers | undefined {
   const modifiers: KeyModifiers = {};
 
@@ -68,7 +71,9 @@ export function terminalKeyToBrowserInput(key: TerminalKey): BrowserInput[] {
 
   if (named) return press(named, modifiersOf(key));
 
-  if (key.sequence.length === 1 && key.sequence >= " " && !chorded) {
+  // any printable text, a single character, an emoji, or a run the terminal
+  // delivered in one event; control characters and escape sequences are not text
+  if (key.sequence !== "" && !CONTROL_CHARACTER.test(key.sequence) && !chorded) {
     return [{ type: "text", text: key.sequence }];
   }
 

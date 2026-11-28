@@ -78,27 +78,39 @@ interface RegionCellBox {
 }
 
 /**
+ * Where the comment card sits in the region: `top` when it hangs from a row and
+ * grows down, `bottom` when it stands on a row and grows up, so a card opened
+ * above an element keeps clear of it as its text wraps onto more rows.
+ */
+export type ComposerPlacement = { left: number; top: number } | { left: number; bottom: number };
+
+/**
  * Where the comment card opens for a selected element, relative to the region:
- * directly below it, else directly above it, so the card never covers the
- * element being annotated; only an element taller than the space on both sides
- * gets the card over its top edge. Always inside the region.
+ * below it when the card has room to grow there, else above it, standing on
+ * the element's top row so it grows upward; either way the card never covers
+ * the element being annotated. `composer.rows` is the room the card needs as a
+ * comment wraps. Only an element with too little room on both sides gets the
+ * card over its top edge. Always starts inside the region.
  */
 export function composerPlacement(
   element: RegionCellBox,
   region: { columns: number; rows: number },
   composer: { columns: number; rows: number },
-) {
+): ComposerPlacement {
   const below = element.row + element.rows;
-  const above = element.row - composer.rows;
-  const lastTop = Math.max(0, region.rows - composer.rows);
-  const top =
-    below <= lastTop ? below : above >= 0 ? above : Math.min(Math.max(0, element.row), lastTop);
   const left = Math.min(
     Math.max(0, element.column),
     Math.max(0, region.columns - composer.columns),
   );
 
-  return { left, top };
+  if (region.rows - below >= composer.rows) return { left, top: below };
+
+  if (element.row >= composer.rows) return { left, bottom: region.rows - element.row };
+
+  return {
+    left,
+    top: Math.min(Math.max(0, element.row), Math.max(0, region.rows - composer.rows)),
+  };
 }
 
 export type PrototypeElement = BrowserTarget;

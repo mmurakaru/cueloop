@@ -11,16 +11,18 @@ import type {
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 
-export class FakeBrowserPage implements EnginePage {
+export class TestBrowserPage implements EnginePage {
   readonly html: string;
   readonly inputs: BrowserInput[] = [];
   captures = 0;
   closed = false;
 
   lastCapture: Uint8Array | null = null;
+  /** When set, every later capture rejects with it, as a crashed page would. */
+  captureFailure: Error | null = null;
 
   constructor(
-    private readonly engine: FakeBrowserEngine,
+    private readonly engine: TestBrowserEngine,
     readonly options: EnginePageOptions,
   ) {
     this.html = new TextDecoder().decode(options.artifact.html);
@@ -28,6 +30,9 @@ export class FakeBrowserPage implements EnginePage {
 
   async capture(): Promise<Uint8Array> {
     this.captures += 1;
+
+    if (this.captureFailure) throw this.captureFailure;
+
     this.lastCapture = new Uint8Array([...PNG_SIGNATURE, this.captures]);
 
     return this.lastCapture;
@@ -46,11 +51,11 @@ export class FakeBrowserPage implements EnginePage {
   }
 }
 
-export class FakeBrowserEngine implements BrowserEngine {
+export class TestBrowserEngine implements BrowserEngine {
   connected = true;
   closed = 0;
   target: BrowserTarget | null = null;
-  readonly pages: FakeBrowserPage[] = [];
+  readonly pages: TestBrowserPage[] = [];
 
   readonly launch: BrowserEngineLauncher = async () => {
     this.connected = true;
@@ -58,12 +63,12 @@ export class FakeBrowserEngine implements BrowserEngine {
     return this;
   };
 
-  get page(): FakeBrowserPage | undefined {
+  get page(): TestBrowserPage | undefined {
     return this.pages.at(-1);
   }
 
   async openPage(options: EnginePageOptions): Promise<EnginePage> {
-    const page = new FakeBrowserPage(this, options);
+    const page = new TestBrowserPage(this, options);
 
     this.pages.push(page);
 

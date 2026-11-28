@@ -10,7 +10,7 @@ import type { Thread } from "@cueloop/schema";
 import { App } from "./App";
 import type { BrowserInput } from "@cueloop/browser";
 import { setPrototypeBrowserEngineForTest } from "../prototype/prototype-browser";
-import { FakeBrowserEngine } from "../testing/fake-browser-engine";
+import { TestBrowserEngine } from "../testing/test-browser-engine";
 import { ImageRenderable, type Renderable } from "@opentui/core";
 import {
   isolateUserConfig,
@@ -33,7 +33,7 @@ const CARD_TARGET = {
   rect: { x: 440, y: 320, width: 320, height: 220 },
 };
 
-let engine: FakeBrowserEngine;
+let engine: TestBrowserEngine;
 
 function captures(): number {
   return engine.page?.captures ?? 0;
@@ -73,7 +73,7 @@ beforeEach(async () => {
       meta: { title: "Pricing cards", prototypePath: "/repo/cards.html" },
     },
   });
-  engine = new FakeBrowserEngine();
+  engine = new TestBrowserEngine();
   engine.target = CARD_TARGET;
   await setPrototypeBrowserEngineForTest(engine.launch);
 });
@@ -231,6 +231,72 @@ describe("prototype review", () => {
     ).toEqual(["Tab", "ArrowDown", "Enter"]);
     expect(setup.captureCharFrame()).toContain("esc to annotate");
     expect(setup.captureCharFrame()).not.toContain("OTHER PLAN BODY");
+  });
+
+  test("a page that ends while interacting hands the keyboard back to the app", async () => {
+    // Arrange - a second Thread the sidebar can open once the keyboard is free
+    server.core.sessionCreate({
+      workspace: { repoRoot: "/repo", branch: "main" },
+      artifact: {
+        type: "plan",
+        content: "# Other plan\n\nOTHER PLAN BODY",
+        meta: { title: "Other plan" },
+      },
+    });
+    const setup = await renderApp();
+
+    await waitForState(setup, () => captures() > 0);
+    await setup.mockMouse.click(4, 0);
+    await waitForText(setup, "Other plan");
+    await press(setup, "i");
+    await waitForText(setup, "esc to annotate");
+
+    // Act - the next capture fails, ending the page; then tab to the sidebar and open the other Thread
+    engine.page!.captureFailure = new Error("page crashed");
+    await typeText(setup, "x");
+    await waitForText(setup, "page crashed");
+    await pressKey(setup, "TAB");
+    await press(setup, "down");
+    await press(setup, "enter");
+
+    // Assert
+    await waitForText(setup, "OTHER PLAN BODY");
+  });
+
+  test("an app dialog opened while interacting takes the keyboard, and escape closes it", async () => {
+    // Arrange
+    const setup = await renderApp();
+
+    await waitForState(setup, () => captures() > 0);
+    await settle(setup);
+    await press(setup, "i");
+    await waitForText(setup, "esc to annotate");
+
+    // Act
+    await setup.mockMouse.click(1, 0);
+    await waitForText(setup, "General");
+    await press(setup, "escape");
+
+    // Assert - the dialog closed, and the page is still the one being interacted with
+    await waitForTextGone(setup, "General");
+    expect(setup.captureCharFrame()).toContain("esc to annotate");
+  });
+
+  test("while interacting, a paste reaches the page as text", async () => {
+    // Arrange
+    const setup = await renderApp();
+
+    await waitForState(setup, () => captures() > 0);
+    await settle(setup);
+    await press(setup, "i");
+    await waitForText(setup, "esc to annotate");
+
+    // Act
+    await setup.mockInput.pasteBracketedText("ada@example.com 👋");
+    await waitForState(setup, () => pageInputs("text").length === 1);
+
+    // Assert
+    expect(pageInputs("text")).toEqual([{ type: "text", text: "ada@example.com 👋" }]);
   });
 
   test("i hands the page the mouse and keyboard, and escape returns to annotating", async () => {

@@ -223,6 +223,23 @@ function menuModalHandled(
   return true;
 }
 
+/** An app dialog (settings or keybinds) takes the keys while open: settings reads them, keybinds closes on escape. */
+function menuDialogHandled(
+  dialog: {
+    open: "keybinds" | "settings" | null;
+    close: () => void;
+    settingsKey: (name: string) => void;
+  },
+  key: { name: string },
+): boolean {
+  if (dialog.open === null) return false;
+
+  if (dialog.open === "settings") dialog.settingsKey(key.name);
+  else if (key.name === "escape") dialog.close();
+
+  return true;
+}
+
 /** True while a menu, an overlay, or the share dialog owns the keyboard instead of the thread view. */
 function keyboardOwnedElsewhere(
   menuOwnsKeyboard: boolean,
@@ -1118,6 +1135,12 @@ export function App({
     return true;
   };
 
+  const appDialog = {
+    open: menuDialog,
+    close: () => setMenuDialog(null),
+    settingsKey: handleSettingsKey,
+  };
+
   useKeyboard((key) => {
     if (quitKeyHandled(key, onExit)) return;
 
@@ -1129,8 +1152,9 @@ export function App({
 
     if (menuModalHandled(menuControl, key)) return;
 
-    // the interactive prototype page owns every key, tab and enter included, until escape
-    if (prototypeOwnsKeyboard) return;
+    // the interactive prototype page owns every key, tab and enter included, until
+    // escape - except while an app dialog opened over it, which takes the keys first
+    if (prototypeOwnsKeyboard) return void menuDialogHandled(appDialog, key);
 
     if (paneCycleRequested(key, overlay, menuOwnsKeyboard, threadComposing)) {
       return cyclePanes(Boolean(key.shift));
@@ -1154,9 +1178,7 @@ export function App({
     // global keymap acting on each letter (the bare-shell welcome playground).
     if (welcomeComposing) return;
 
-    if (menuDialog === "settings") return void handleSettingsKey(key.name);
-
-    if (menuDialog) return void (key.name === "escape" && setMenuDialog(null));
+    if (menuDialogHandled(appDialog, key)) return;
 
     // the toast is non-modal: escape only dismisses it when nothing else owns
     // escape, so an open overlay (compose, submit, prompt, walk) still cancels

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { FakeBrowserEngine } from "../testing/fake-browser-engine";
+import { TestBrowserEngine } from "../testing/test-browser-engine";
 import {
   closePrototypeBrowser,
+  type ComposerPlacement,
   composerPlacement,
   cssBoxToCell,
   imageCellToCss,
@@ -17,14 +18,20 @@ describe("composerPlacement", () => {
   const REGION = { columns: 100, rows: 40 };
   const COMPOSER = { columns: 46, rows: 4 };
 
+  // the rows the card covers at its opening height
   const overlaps = (
     element: { column: number; row: number; columns: number; rows: number },
-    placed: { left: number; top: number },
-  ): boolean =>
-    placed.top < element.row + element.rows &&
-    element.row < placed.top + COMPOSER.rows &&
-    placed.left < element.column + element.columns &&
-    element.column < placed.left + COMPOSER.columns;
+    placed: ComposerPlacement,
+  ): boolean => {
+    const top = "top" in placed ? placed.top : REGION.rows - placed.bottom - COMPOSER.rows;
+
+    return (
+      top < element.row + element.rows &&
+      element.row < top + COMPOSER.rows &&
+      placed.left < element.column + element.columns &&
+      element.column < placed.left + COMPOSER.columns
+    );
+  };
 
   test("opens just below the element, aligned to its left edge", () => {
     // Arrange
@@ -38,15 +45,15 @@ describe("composerPlacement", () => {
     expect(overlaps(element, placed)).toBe(false);
   });
 
-  test("opens above an element near the bottom without covering it", () => {
+  test("opens above an element near the bottom, standing on its top edge so it grows upward", () => {
     // Arrange
     const element = { column: 60, row: 33, columns: 30, rows: 5 };
 
     // Act
     const placed = composerPlacement(element, REGION, COMPOSER);
 
-    // Assert - above, and pulled left so it stays inside the region
-    expect(placed).toEqual({ left: 54, top: 29 });
+    // Assert - above, its bottom on the element's top row, pulled left to stay inside the region
+    expect(placed).toEqual({ left: 54, bottom: 7 });
     expect(overlaps(element, placed)).toBe(false);
   });
 
@@ -57,9 +64,8 @@ describe("composerPlacement", () => {
     // Act
     const placed = composerPlacement(element, REGION, COMPOSER);
 
-    // Assert - still inside the region
-    expect(placed.top).toBeGreaterThanOrEqual(0);
-    expect(placed.top + COMPOSER.rows).toBeLessThanOrEqual(REGION.rows);
+    // Assert - hangs from the element's top row, inside the region
+    expect(placed).toEqual({ left: 0, top: 2 });
   });
 });
 
@@ -137,7 +143,7 @@ describe("closePrototypeBrowser", () => {
 
   test("closes the warm browser's page and engine once", async () => {
     // Arrange
-    const engine = new FakeBrowserEngine();
+    const engine = new TestBrowserEngine();
 
     await setPrototypeBrowserEngineForTest(engine.launch);
     await openPrototypeSession("<p>x</p>", {

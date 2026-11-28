@@ -8,13 +8,14 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import type { BoxRenderable } from "@opentui/core";
-import { useKeyboard, useRenderer } from "@opentui/react";
+import { useKeyboard, usePaste, useRenderer } from "@opentui/react";
 import type { Theme } from "../../appearance/theme";
 import { useComponentTheme } from "../../appearance/components/theme-context";
 import { Composer, DiscussionCard } from "../../annotations/components/AnnotationCards";
 import { annotationPaletteFor } from "../../annotations/annotation-palette";
 import type { BrowserSession } from "@cueloop/browser";
 import {
+  type ComposerPlacement,
   composerPlacement,
   cssBoxToCell,
   imageCellToCss,
@@ -35,11 +36,13 @@ export interface PrototypeContentViewProps {
 
 type SheetStatus = "loading" | "ready" | "unsupported" | "error";
 
-/** Rows the one-line compose card takes, borders included. */
-const COMPOSE_ROWS = 4;
+/** Rows the compose card is given to grow into as a comment wraps, frame included. */
+const COMPOSE_ROOM_ROWS = 8;
 /** Compose-card width, so the floating composer reads like the plan/diff one
  *  instead of shrinking to its content. */
 const COMPOSE_COLS = 46;
+/** Pasted text is typed in pieces below the session's per-input text limit. */
+const PASTE_PIECE_CHARACTERS = 1024;
 /** Page pixels scrolled per wheel notch. */
 const SCROLL_STEP = 240;
 // The capture viewport width in CSS pixels; its height matches the region's
@@ -159,11 +162,9 @@ function PrototypeContentViewImpl({
   const [status, setStatus] = useState<SheetStatus>("loading");
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [selected, setSelected] = useState<PrototypeElement | null>(null);
-  const [overlayCell, setOverlayCell] = useState<{
-    left: number;
-    top: number;
-    regionColumns: number;
-  } | null>(null);
+  const [overlayCell, setOverlayCell] = useState<
+    (ComposerPlacement & { regionColumns: number }) | null
+  >(null);
   const [composing, setComposing] = useState(false);
   // interacting: the page receives the mouse and keyboard; otherwise a click annotates
   const [interacting, setInteracting] = useState(false);
@@ -187,6 +188,9 @@ function PrototypeContentViewImpl({
   useEffect(() => {
     onOwnsKeyboardChange?.(composing || interacting);
   }, [composing, interacting, onOwnsKeyboardChange]);
+
+  // leaving the view (another Thread opened) hands the keyboard back to the app
+  useEffect(() => () => onOwnsKeyboardChange?.(false), [onOwnsKeyboardChange]);
 
   const unmountedRef = useRef(false);
 
@@ -245,6 +249,9 @@ function PrototypeContentViewImpl({
         setErrorMessage(error instanceof Error ? error.message : String(error));
         setStatus("error");
       }
+
+      // a page that is gone cannot own the keyboard
+      setInteracting(false);
     })();
   };
 
@@ -290,6 +297,21 @@ function PrototypeContentViewImpl({
     }
 
     if (key.name === "i" && !key.ctrl && !key.meta) setInteractive(true);
+  });
+
+  // a paste while interacting is typed into the page, in pieces the session accepts
+  usePaste((event) => {
+    if (!interacting || status !== "ready" || hiddenRef.current) return;
+
+    event.preventDefault();
+    const characters = [...new TextDecoder().decode(event.bytes)];
+
+    for (let start = 0; start < characters.length; start += PASTE_PIECE_CHARACTERS) {
+      send({
+        type: "text",
+        text: characters.slice(start, start + PASTE_PIECE_CHARACTERS).join(""),
+      });
+    }
   });
 
   const cssPointOf = (event: { x: number; y: number }) => {
@@ -339,7 +361,7 @@ function PrototypeContentViewImpl({
       const placement = composerPlacement(
         { ...cell, column: cell.column - geometry.x, row: cell.row - geometry.y },
         { columns: geometry.width, rows: geometry.height },
-        { columns: Math.min(COMPOSE_COLS, geometry.width), rows: COMPOSE_ROWS },
+        { columns: Math.min(COMPOSE_COLS, geometry.width), rows: COMPOSE_ROOM_ROWS },
       );
 
       setSelected(element);
@@ -405,7 +427,9 @@ function PrototypeContentViewImpl({
   const overlayStyle = {
     position: "absolute" as const,
     left: overlayCell?.left ?? 0,
-    top: Math.max(0, overlayCell?.top ?? 0),
+    ...(overlayCell && "bottom" in overlayCell
+      ? { bottom: Math.max(0, overlayCell.bottom) }
+      : { top: Math.max(0, overlayCell?.top ?? 0) }),
     flexDirection: "column" as const,
     backgroundColor: tokens.elevated,
   };
