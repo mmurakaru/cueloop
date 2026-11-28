@@ -28,7 +28,6 @@ export interface PrototypeContentViewProps {
   prototypeHtml: string;
   canComment: boolean;
   onCommentElement: (element: PrototypeElement, body: string) => void;
-  /** True while the composer or the interactive page owns the keyboard. */
   onOwnsKeyboardChange?: (owns: boolean) => void;
   hidden?: boolean;
   theme?: Theme;

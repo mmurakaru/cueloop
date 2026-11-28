@@ -183,8 +183,10 @@ class PageSession implements BrowserSession {
   async *frames(): AsyncIterable<BrowserFrame> {
     let seen = 0;
 
-    while (!this.closed) {
+    for (;;) {
       if (this.failure) throw this.failure;
+
+      if (this.closed) return;
 
       const latest = this.latest;
 
@@ -227,9 +229,10 @@ class PageSession implements BrowserSession {
         }
       } catch (error) {
         // a capture racing close has nobody left to show its frame to
+        // and a failed capture ends the session, so its page is not left open
         if (!this.closed) {
           this.failure = error instanceof Error ? error : new Error(String(error));
-          this.wakeFrameReaders();
+          void this.close();
         }
       } finally {
         this.capturing = false;

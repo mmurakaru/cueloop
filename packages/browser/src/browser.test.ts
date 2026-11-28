@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createBrowser, type Browser } from "./browser";
+import { BrowserSessionClosedError, createBrowser, type Browser } from "./browser";
 import type {
   BrowserEngine,
   BrowserFrame,
@@ -281,8 +281,12 @@ describe("browser session", () => {
     // Act
     await session.dispatch({ type: "pointer-move", point: { x: 1, y: 1 } });
 
-    // Assert
+    // Assert - the reader sees the error, and the failed session closes its page
     await expect(frames.next()).rejects.toThrow("Target crashed");
+    expect(engine.pages[0]!.closed).toBe(true);
+    await expect(session.dispatch({ type: "pointer-move", point: { x: 1, y: 1 } })).rejects.toThrow(
+      BrowserSessionClosedError,
+    );
   });
 
   test("closing the browser closes every open session and the engine, once", async () => {

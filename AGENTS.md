@@ -26,6 +26,8 @@ packages/
   client/         The TUI (OpenTUI React): shell, projection renderer, selection.
   extension-api/  The typed exporter contract for integrations.
   adapters/       Shared Thread controller, Claude Mod, Codex plugin, pi extension.
+  browser/        Engine-neutral browser sessions (HTML bytes -> frames, input),
+                  with a sandboxed installed-Chrome adapter. Imports no workspace package.
   cli/            Entry points; `cueloop session *` mirrors the socket API 1:1.
 ```
 
