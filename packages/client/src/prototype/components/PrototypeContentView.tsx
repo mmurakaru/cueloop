@@ -1,17 +1,13 @@
 /**
- * Prototype review surface: renders the HTML screenshot into a reserved cell
- * region via the kitty graphics protocol, and turns a click into a DOM-element
+ * Prototype review surface: shows the page's latest frame in the content region
+ * through OpenTUI's image renderable, and turns a click into a DOM-element
  * selection that opens the shared compose card - the same edit primitive plan
- * and diff use - so a note anchors to an element rather than a text span. The
- * image is painted directly (not through
- * OpenTUI's ImageRenderable, which does not display in every terminal): the
- * region's cells are never repainted, and the picture is re-placed after each
- * frame so it survives OpenTUI's own draws.
+ * and diff use - so a note anchors to an element rather than a text span. In
+ * interact mode (`i`) the pointer, wheel and keyboard go to the page instead.
  */
 
 import React, { useEffect, useRef, useState } from "react";
 import type { BoxRenderable } from "@opentui/core";
-import * as v from "valibot";
 import { useKeyboard, useRenderer } from "@opentui/react";
 import type { Theme } from "../../appearance/theme";
 import { useComponentTheme } from "../../appearance/components/theme-context";
@@ -26,13 +22,6 @@ import {
   type PrototypeViewport,
 } from "../prototype-browser";
 import { pointerButtonOf, terminalKeyToBrowserInput } from "../prototype-input";
-import {
-  deleteKittyImage,
-  placeKittyImage,
-  resolveTransmitMedium,
-  transmitKittyImage,
-  type CellRegion,
-} from "../../terminal/kitty-image";
 
 export interface PrototypeContentViewProps {
   prototypeHtml: string;
@@ -50,7 +39,6 @@ const OVERLAY_ROWS = 3;
 /** Compose-card width, so the floating composer reads like the plan/diff one
  *  instead of shrinking to its content. */
 const COMPOSE_COLS = 46;
-const PROTOTYPE_IMAGE_ID = 811;
 /** Page pixels scrolled per wheel notch. */
 const SCROLL_STEP = 240;
 // The capture viewport width in CSS pixels; its height matches the region's
@@ -72,6 +60,14 @@ function cellHeightOverWidth(renderer: {
   }
 
   return resolution.height / renderer.terminalHeight / (resolution.width / renderer.terminalWidth);
+}
+
+/** The view's screen cells, from the region box's layout. */
+interface CellRegion {
+  column: number;
+  row: number;
+  columns: number;
+  rows: number;
 }
 
 function regionOf(box: BoxRenderable | null): CellRegion | null {
@@ -152,9 +148,6 @@ function PrototypeContentViewImpl({
   const browserRef = useRef<BrowserSession | null>(null);
   const launchedRef = useRef(false);
   const viewportRef = useRef<PrototypeViewport>({ width: CAPTURE_WIDTH, height: 800 });
-  const pngRef = useRef<Uint8Array | null>(null);
-  const transmittedRef = useRef<Uint8Array | null>(null);
-  const paintRef = useRef<() => void>(() => undefined);
   const launchRef = useRef<() => void>(() => undefined);
   const hiddenRef = useRef(hidden);
 
@@ -174,62 +167,19 @@ function PrototypeContentViewImpl({
   // interacting: the page receives the mouse and keyboard; otherwise a click annotates
   const [interacting, setInteracting] = useState(false);
 
-  const setPng = (png: Uint8Array): void => {
-    pngRef.current = png;
-    transmittedRef.current = null;
-    paintRef.current();
-  };
+  const [png, setPng] = useState<Uint8Array | null>(null);
 
-  // Every frame: start the browser once layout is known, then keep the picture
-  // asserted over its cells. The kitty emission (transmit once, cheap re-place
-  // after) is skipped when the renderer has no raw writeOut channel (the test
-  // harness), but the launch trigger still runs.
+  // Every frame: start the browser once layout is known. The renderer owns the
+  // picture itself (the <image> below), so nothing is written to the terminal here.
   useEffect(() => {
     if (!renderer) return;
 
-    const rendererOutput = v.safeParse(v.object({ writeOut: v.function() }), renderer);
-    const rawWrite = rendererOutput.success ? rendererOutput.output.writeOut : null;
-    const write = rawWrite ? (chunk: string) => rawWrite.call(renderer, chunk) : null;
-    const medium = resolveTransmitMedium();
-    const paint = (): void => {
-      if (!write) return;
-
-      // an app overlay is covering the sheet: pull the image so it does not show
-      // through the overlay's cells, and re-transmit once the overlay closes
-      if (hiddenRef.current) {
-        if (transmittedRef.current !== null) {
-          deleteKittyImage(write, PROTOTYPE_IMAGE_ID);
-          transmittedRef.current = null;
-        }
-
-        return;
-      }
-
-      const region = regionOf(regionRef.current);
-      const png = pngRef.current;
-
-      if (!region || !png) return;
-
-      if (transmittedRef.current !== png) {
-        transmitKittyImage(write, png, region, PROTOTYPE_IMAGE_ID, medium);
-        transmittedRef.current = png;
-      } else {
-        placeKittyImage(write, region, PROTOTYPE_IMAGE_ID);
-      }
-    };
-
-    paintRef.current = paint;
-    const onFrame = (): void => {
-      launchRef.current();
-      paint();
-    };
+    const onFrame = (): void => launchRef.current();
 
     renderer.on("frame", onFrame);
 
     return () => {
       renderer.off("frame", onFrame);
-
-      if (write) deleteKittyImage(write, PROTOTYPE_IMAGE_ID);
     };
   }, [renderer]);
 
@@ -486,7 +436,11 @@ function PrototypeContentViewImpl({
         onMouseMove={onRegionMouseMove}
         onMouseDrag={onRegionMouseMove}
         onMouseScroll={onRegionScroll}
-      />
+      >
+        {png && !hidden ? (
+          <image source={png} fit="fill" style={{ width: "100%", height: "100%" }} />
+        ) : null}
+      </box>
       {status === "ready" && !composing ? (
         <box
           style={{

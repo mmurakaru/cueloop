@@ -11,6 +11,7 @@ import { App } from "./App";
 import type { BrowserInput } from "@cueloop/browser";
 import { setPrototypeBrowserEngineForTest } from "../prototype/prototype-browser";
 import { FakeBrowserEngine } from "../testing/fake-browser-engine";
+import { ImageRenderable, type Renderable } from "@opentui/core";
 import {
   isolateUserConfig,
   press,
@@ -43,6 +44,12 @@ function pageInputs(type: BrowserInput["type"]): BrowserInput[] {
 
 function wheelDeltas(): number[] {
   return pageInputs("wheel").map((input) => (input.type === "wheel" ? input.deltaY : 0));
+}
+
+function imagesOnScreen(node: Renderable): ImageRenderable[] {
+  const own = node instanceof ImageRenderable ? [node] : [];
+
+  return [...own, ...node.getChildren().flatMap((child) => imagesOnScreen(child))];
 }
 
 let home: string;
@@ -174,6 +181,21 @@ describe("prototype review", () => {
 
     // Assert - /repo/cards.html does not exist here; the artifact content does
     expect(engine.page!.html).toBe(HTML);
+  });
+
+  test("the page's latest frame is on screen as an image in the content region", async () => {
+    // Act
+    const setup = await renderApp();
+
+    await waitForState(setup, () => captures() > 0);
+    await waitForState(setup, () => imagesOnScreen(setup.renderer.root).length === 1);
+
+    // Assert - the renderer, not a raw terminal write, owns the picture
+    const [image] = imagesOnScreen(setup.renderer.root);
+
+    expect(image!.source).toEqual(engine.page!.lastCapture!);
+    expect(image!.width).toBeGreaterThan(0);
+    expect(image!.height).toBeGreaterThan(0);
   });
 
   test("i hands the page the mouse and keyboard, and escape returns to annotating", async () => {

@@ -17,6 +17,8 @@ export class FakeBrowserPage implements EnginePage {
   captures = 0;
   closed = false;
 
+  lastCapture: Uint8Array | null = null;
+
   constructor(
     private readonly engine: FakeBrowserEngine,
     readonly options: EnginePageOptions,
@@ -26,8 +28,9 @@ export class FakeBrowserPage implements EnginePage {
 
   async capture(): Promise<Uint8Array> {
     this.captures += 1;
+    this.lastCapture = new Uint8Array([...PNG_SIGNATURE, this.captures]);
 
-    return new Uint8Array([...PNG_SIGNATURE, this.captures]);
+    return this.lastCapture;
   }
 
   async dispatch(input: BrowserInput): Promise<void> {
