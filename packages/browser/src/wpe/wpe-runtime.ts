@@ -12,12 +12,22 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readlinkSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-/** No usable WPE runtime (Linux, bubblewrap, WPE WebKit 2.54+ and a helper) was found. */
+// embedded as text so the compiled cueloop binary, which has no native/ on disk, can still build the helper
+import helperSource from "../../native/wpe/cueloop-wpe-helper.c" with { type: "text" };
+
+/** WPE cannot start here: no runtime was found, or the helper did not build against it. */
 export class WpeUnavailableError extends Error {
   override readonly name = "WpeUnavailableError";
 }
@@ -39,8 +49,13 @@ export type WpeRuntime =
       bubblewrapPath: string;
     };
 
-const HELPER_SOURCE_PATH = fileURLToPath(new URL("../../native/wpe/cueloop-wpe-helper.c", import.meta.url));
-const HELPER_PKG_CONFIG_MODULES = ["wpe-webkit-2.0", "wpe-platform-2.0", "json-glib-1.0", "cairo", "libpng"];
+const HELPER_PKG_CONFIG_MODULES = [
+  "wpe-webkit-2.0",
+  "wpe-platform-2.0",
+  "json-glib-1.0",
+  "cairo",
+  "libpng",
+];
 
 function findOnPath(executable: string): string | null {
   for (const directory of (process.env.PATH ?? "").split(":")) {
@@ -52,11 +67,21 @@ function findOnPath(executable: string): string | null {
   return null;
 }
 
-function runQuietly(command: string[]): { ok: boolean; stdout: string; stderr: string } {
+interface QuietCommandResult {
+  ok: boolean;
+  stdout: string;
+  stderr: string;
+}
+
+function runQuietly(command: string[]): QuietCommandResult {
   try {
     const result = Bun.spawnSync(command, { stdout: "pipe", stderr: "pipe" });
 
-    return { ok: result.exitCode === 0, stdout: result.stdout.toString().trim(), stderr: result.stderr.toString() };
+    return {
+      ok: result.exitCode === 0,
+      stdout: result.stdout.toString().trim(),
+      stderr: result.stderr.toString(),
+    };
   } catch (error) {
     return { ok: false, stdout: "", stderr: String(error) };
   }
@@ -77,7 +102,11 @@ export function systemWpeWebKitVersion(): string | null {
   if (!pkgConfigPath) return null;
 
   const modules = runQuietly([pkgConfigPath, "--exists", ...HELPER_PKG_CONFIG_MODULES]);
-  const newEnough = runQuietly([pkgConfigPath, `--atleast-version=${MINIMUM_WPE_WEBKIT_VERSION}`, "wpe-webkit-2.0"]);
+  const newEnough = runQuietly([
+    pkgConfigPath,
+    `--atleast-version=${MINIMUM_WPE_WEBKIT_VERSION}`,
+    "wpe-webkit-2.0",
+  ]);
 
   if (!modules.ok || !newEnough.ok) return null;
 
@@ -97,16 +126,19 @@ export function findWpeRuntime(): WpeRuntime | null {
 
   const root = runtimeRootDirectory();
 
-  if (existsSync(join(root, "rootfs", "usr")) && existsSync(join(root, "bin", "cueloop-wpe-helper"))) {
+  if (
+    existsSync(join(root, "rootfs", "usr")) &&
+    existsSync(join(root, "bin", "cueloop-wpe-helper"))
+  ) {
     return { kind: "root", root, bubblewrapPath };
   }
 
   const webkitVersion = systemWpeWebKitVersion();
 
-  if (!webkitVersion || !findOnPath("cc") || !existsSync(HELPER_SOURCE_PATH)) return null;
+  if (!webkitVersion || !findOnPath("cc")) return null;
 
   const sourceHash = createHash("sha256")
-    .update(readFileSync(HELPER_SOURCE_PATH))
+    .update(helperSource)
     .update(webkitVersion)
     .digest("hex")
     .slice(0, 16);
@@ -129,18 +161,28 @@ export async function ensureWpeHelper(runtime: WpeRuntime): Promise<void> {
 
   const flags = runQuietly(["pkg-config", "--cflags", "--libs", ...HELPER_PKG_CONFIG_MODULES]);
 
-  if (!flags.ok) throw new WpeUnavailableError(`pkg-config cannot resolve the WPE helper's libraries: ${flags.stderr}`);
+  if (!flags.ok)
+    throw new WpeUnavailableError(
+      `pkg-config cannot resolve the WPE helper's libraries: ${flags.stderr}`,
+    );
 
   const directory = dirname(runtime.helperPath);
   const partialPath = `${runtime.helperPath}.${process.pid}.partial`;
+  const sourcePath = `${partialPath}.c`;
 
   mkdirSync(directory, { recursive: true });
+  writeFileSync(sourcePath, helperSource);
 
   const compiler = Bun.spawn(
-    ["cc", "-O2", "-o", partialPath, HELPER_SOURCE_PATH, ...flags.stdout.split(/\s+/).filter(Boolean)],
+    ["cc", "-O2", "-o", partialPath, sourcePath, ...flags.stdout.split(/\s+/).filter(Boolean)],
     { stdout: "pipe", stderr: "pipe" },
   );
-  const [exitCode, compilerOutput] = await Promise.all([compiler.exited, new Response(compiler.stderr).text()]);
+  const [exitCode, compilerOutput] = await Promise.all([
+    compiler.exited,
+    new Response(compiler.stderr).text(),
+  ]);
+
+  rmSync(sourcePath, { force: true });
 
   if (exitCode !== 0) {
     rmSync(partialPath, { force: true });
@@ -166,23 +208,37 @@ function hostTopLevelMounts(): string[] {
 }
 
 /** Host paths a system runtime reads besides /usr: the loader cache, fonts and alternatives links. */
-const SYSTEM_RUNTIME_HOST_PATHS = ["/etc/ld.so.cache", "/etc/fonts", "/etc/alternatives", "/var/cache/fontconfig"];
+const SYSTEM_RUNTIME_HOST_PATHS = [
+  "/etc/ld.so.cache",
+  "/etc/fonts",
+  "/etc/alternatives",
+  "/var/cache/fontconfig",
+];
 
 /** Host font directories mounted over a runtime root's, so both engines resolve the same fonts. */
 export const HOST_FONT_DIRECTORIES = ["/usr/share/fonts", "/etc/fonts"];
 
-function rootMounts(runtime: Extract<WpeRuntime, { kind: "root" }>, hostFontDirectories: string[]): string[] {
+function rootMounts(
+  runtime: Extract<WpeRuntime, { kind: "root" }>,
+  hostFontDirectories: string[],
+): string[] {
   const fontMounts = hostFontDirectories.flatMap((directory) =>
     existsSync(directory) ? ["--ro-bind", directory, directory] : [],
   );
   // a font cache built by the runtime's own fontconfig for those fonts (setup-runtime.sh);
   // without it every new web process rescans every font before its first layout
   const fontCache = join(runtime.root, "fontconfig-cache");
-  const fontCacheMount = existsSync(fontCache) ? ["--ro-bind", fontCache, "/var/cache/fontconfig"] : [];
+  const fontCacheMount = existsSync(fontCache)
+    ? ["--ro-bind", fontCache, "/var/cache/fontconfig"]
+    : [];
 
   return [
-    "--ro-bind", join(runtime.root, "rootfs"), "/",
-    "--ro-bind", join(runtime.root, "bin"), "/opt",
+    "--ro-bind",
+    join(runtime.root, "rootfs"),
+    "/",
+    "--ro-bind",
+    join(runtime.root, "bin"),
+    "/opt",
     ...fontMounts,
     ...fontCacheMount,
   ];
@@ -190,10 +246,16 @@ function rootMounts(runtime: Extract<WpeRuntime, { kind: "root" }>, hostFontDire
 
 function systemMounts(runtime: Extract<WpeRuntime, { kind: "system" }>): string[] {
   return [
-    "--ro-bind", "/usr", "/usr",
+    "--ro-bind",
+    "/usr",
+    "/usr",
     ...hostTopLevelMounts(),
-    ...SYSTEM_RUNTIME_HOST_PATHS.flatMap((path) => (existsSync(path) ? ["--ro-bind", path, path] : [])),
-    "--ro-bind", dirname(runtime.helperPath), "/opt",
+    ...SYSTEM_RUNTIME_HOST_PATHS.flatMap((path) =>
+      existsSync(path) ? ["--ro-bind", path, path] : [],
+    ),
+    "--ro-bind",
+    dirname(runtime.helperPath),
+    "/opt",
   ];
 }
 
@@ -202,18 +264,29 @@ function systemMounts(runtime: Extract<WpeRuntime, { kind: "system" }>): string[
  * fresh user, PID, IPC, UTS, cgroup and network namespaces, an empty home, and
  * a cleared environment. WebKit's own sandbox then wraps each web process.
  */
-export function wpeHelperCommand(runtime: WpeRuntime, hostFontDirectories: string[] = HOST_FONT_DIRECTORIES): string[] {
+export function wpeHelperCommand(
+  runtime: WpeRuntime,
+  hostFontDirectories: string[] = HOST_FONT_DIRECTORIES,
+): string[] {
   return [
     runtime.bubblewrapPath,
     ...(runtime.kind === "root" ? rootMounts(runtime, hostFontDirectories) : systemMounts(runtime)),
     // WebKit's own sandbox mounts parts of /sys for its web process
-    "--ro-bind", "/sys", "/sys",
-    "--dev", "/dev",
-    "--proc", "/proc",
-    "--tmpfs", "/tmp",
-    "--tmpfs", "/run",
-    "--dir", "/tmp/home",
-    "--dir", "/run/user",
+    "--ro-bind",
+    "/sys",
+    "/sys",
+    "--dev",
+    "/dev",
+    "--proc",
+    "/proc",
+    "--tmpfs",
+    "/tmp",
+    "--tmpfs",
+    "/run",
+    "--dir",
+    "/tmp/home",
+    "--dir",
+    "/run/user",
     "--unshare-user",
     "--unshare-pid",
     "--unshare-ipc",
@@ -222,24 +295,46 @@ export function wpeHelperCommand(runtime: WpeRuntime, hostFontDirectories: strin
     "--unshare-cgroup",
     "--die-with-parent",
     "--clearenv",
-    "--setenv", "HOME", "/tmp/home",
-    "--setenv", "XDG_RUNTIME_DIR", "/tmp/home",
-    "--setenv", "XDG_CACHE_HOME", "/tmp/home/cache",
-    "--setenv", "XDG_DATA_HOME", "/tmp/home/data",
-    "--setenv", "LANG", "C.UTF-8",
-    "--setenv", "PATH", "/usr/bin:/bin",
+    "--setenv",
+    "HOME",
+    "/tmp/home",
+    "--setenv",
+    "XDG_RUNTIME_DIR",
+    "/tmp/home",
+    "--setenv",
+    "XDG_CACHE_HOME",
+    "/tmp/home/cache",
+    "--setenv",
+    "XDG_DATA_HOME",
+    "/tmp/home/data",
+    "--setenv",
+    "LANG",
+    "C.UTF-8",
+    "--setenv",
+    "PATH",
+    "/usr/bin:/bin",
     // no accessibility bus exists inside the namespace
-    "--setenv", "NO_AT_BRIDGE", "1",
+    "--setenv",
+    "NO_AT_BRIDGE",
+    "1",
     // Skia rasterizes on the CPU into the SHM buffers the capture view reads;
     // the GL path through Mesa's software rasterizer is slower and larger
-    "--setenv", "WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1",
+    "--setenv",
+    "WEBKIT_SKIA_ENABLE_CPU_RENDERING",
+    "1",
     // the compositor still draws through Mesa's software rasterizer; one
     // rasterizer thread costs less CPU per frame than a pool for UI frames
-    "--setenv", "LP_NUM_THREADS", "1",
+    "--setenv",
+    "LP_NUM_THREADS",
+    "1",
     ...(process.env.CUELOOP_WPE_EXTRA_ENV ?? "")
       .split(",")
       .filter(Boolean)
-      .flatMap((pair) => ["--setenv", pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)]),
+      .flatMap((pair) => [
+        "--setenv",
+        pair.slice(0, pair.indexOf("=")),
+        pair.slice(pair.indexOf("=") + 1),
+      ]),
     "/opt/cueloop-wpe-helper",
   ];
 }

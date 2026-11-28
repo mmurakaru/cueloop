@@ -58,7 +58,10 @@ describe.skipIf(runtime === null)("WPE engine", () => {
   });
 
   test("renders artifact bytes into a PNG frame at the viewport's size", async () => {
-    const page = await engine.openPage({ artifact: { html: encoder.encode("<h1>Hello</h1>") }, viewport: VIEWPORT });
+    const page = await engine.openPage({
+      artifact: { html: encoder.encode("<h1>Hello</h1>") },
+      viewport: VIEWPORT,
+    });
     const frame = await page.capture();
 
     expect([...frame.subarray(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
@@ -67,19 +70,27 @@ describe.skipIf(runtime === null)("WPE engine", () => {
   });
 
   test("clicks in quick succession all reach the page before the next read", async () => {
-    const page = await engine.openPage({ artifact: { html: encoder.encode(STATUS_PAGE) }, viewport: VIEWPORT });
+    const page = await engine.openPage({
+      artifact: { html: encoder.encode(STATUS_PAGE) },
+      viewport: VIEWPORT,
+    });
 
     for (let index = 0; index < 3; index++) {
       // eslint-disable-next-line no-await-in-loop -- clicks are sequential by design
       await click(page, 70, 40);
     }
 
-    expect(await page.targetAt({ x: 450, y: 25 }).then((target) => target?.quote)).toBe("status:clicks 3");
+    expect(await page.targetAt({ x: 450, y: 25 }).then((target) => target?.quote)).toBe(
+      "status:clicks 3",
+    );
     await page.close();
   });
 
   test("text with emoji, named keys and Shift+Tab reach the page with their DOM key names", async () => {
-    const page = await engine.openPage({ artifact: { html: encoder.encode(STATUS_PAGE) }, viewport: VIEWPORT });
+    const page = await engine.openPage({
+      artifact: { html: encoder.encode(STATUS_PAGE) },
+      viewport: VIEWPORT,
+    });
 
     await click(page, 120, 95);
     await page.dispatch({ type: "text", text: "Grüße 🎉" });
@@ -91,7 +102,10 @@ describe.skipIf(runtime === null)("WPE engine", () => {
   });
 
   test("losing focus parks keyboard focus and regaining it restores the same field", async () => {
-    const page = await engine.openPage({ artifact: { html: encoder.encode(STATUS_PAGE) }, viewport: VIEWPORT });
+    const page = await engine.openPage({
+      artifact: { html: encoder.encode(STATUS_PAGE) },
+      viewport: VIEWPORT,
+    });
 
     await click(page, 120, 95);
     await page.dispatch({ type: "text", text: "a" });
@@ -105,7 +119,11 @@ describe.skipIf(runtime === null)("WPE engine", () => {
 
   test("a select the page styles shows the page's background, not the theme's button", async () => {
     const html = `<select style="position:absolute;left:20px;top:20px;width:200px;height:40px;background:#123456;color:#fff;border:1px solid #123456"><option>Team</option></select>`;
-    const page = await engine.openPage({ artifact: { html: encoder.encode(html) }, viewport: VIEWPORT, colorScheme: "dark" });
+    const page = await engine.openPage({
+      artifact: { html: encoder.encode(html) },
+      viewport: VIEWPORT,
+      colorScheme: "dark",
+    });
 
     await page.capture();
     const { pixels, stride } = await page.captureRaw();
@@ -118,7 +136,10 @@ describe.skipIf(runtime === null)("WPE engine", () => {
   });
 
   test("a wheel delta scrolls the page by the same number of CSS pixels", async () => {
-    const page = await engine.openPage({ artifact: { html: encoder.encode(STATUS_PAGE) }, viewport: VIEWPORT });
+    const page = await engine.openPage({
+      artifact: { html: encoder.encode(STATUS_PAGE) },
+      viewport: VIEWPORT,
+    });
 
     await page.dispatch({ type: "wheel", point: { x: 200, y: 200 }, deltaX: 0, deltaY: 300 });
     expect(await statusOf(page)).toBe("scroll 300");
@@ -131,13 +152,20 @@ describe.skipIf(runtime === null)("WPE engine", () => {
         + innerWidth + " " + (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       localStorage.setItem("visited", "seen");
     </script>`;
-    const first = await engine.openPage({ artifact: { html: encoder.encode(html) }, viewport: VIEWPORT });
+    const first = await engine.openPage({
+      artifact: { html: encoder.encode(html) },
+      viewport: VIEWPORT,
+    });
 
     expect(await statusOf(first)).toBe("fresh 640 light");
     await first.close();
     // long enough for the helper to have a started web process ready for the next page
     await Bun.sleep(400);
-    const second = await engine.openPage({ artifact: { html: encoder.encode(html) }, viewport: { ...VIEWPORT, width: 700 }, colorScheme: "dark" });
+    const second = await engine.openPage({
+      artifact: { html: encoder.encode(html) },
+      viewport: { ...VIEWPORT, width: 700 },
+      colorScheme: "dark",
+    });
 
     expect(await statusOf(second)).toBe("fresh 700 dark");
     expect(pngSize(await second.capture())).toEqual({ width: 700, height: 400 });
@@ -150,7 +178,10 @@ describe.skipIf(runtime === null)("WPE engine", () => {
       fetch("https://example.com/").then(() => "fetched", () => "fetch blocked")
         .then((outcome) => { document.getElementById("status").textContent = "status:" + outcome + ", " + opened; });
     </script>`;
-    const page = await engine.openPage({ artifact: { html: encoder.encode(hostile) }, viewport: VIEWPORT });
+    const page = await engine.openPage({
+      artifact: { html: encoder.encode(hostile) },
+      viewport: VIEWPORT,
+    });
 
     await Bun.sleep(500);
     expect(await statusOf(page)).toBe("fetch blocked, no window");
@@ -170,7 +201,10 @@ function childrenOf(parent: number): (number | undefined)[] {
 describe.skipIf(runtime === null)("WPE engine lifecycle", () => {
   test("closing leaves no helper or web process behind", async () => {
     const engine = await launchWpeEngine();
-    const page = await engine.openPage({ artifact: { html: encoder.encode("<p>bye</p>") }, viewport: VIEWPORT });
+    const page = await engine.openPage({
+      artifact: { html: encoder.encode("<p>bye</p>") },
+      viewport: VIEWPORT,
+    });
 
     await page.capture();
     const helperPid = engine.processId;
@@ -182,7 +216,13 @@ describe.skipIf(runtime === null)("WPE engine lifecycle", () => {
 });
 
 test("a missing runtime reports the engine as unavailable", async () => {
-  const missing = { kind: "root" as const, root: "/nonexistent/cueloop-wpe-runtime", bubblewrapPath: "/usr/bin/true" };
+  const missing = {
+    kind: "root" as const,
+    root: "/nonexistent/cueloop-wpe-runtime",
+    bubblewrapPath: "/usr/bin/true",
+  };
 
-  await expect(launchWpeEngine({ runtime: missing, closeTimeoutMs: 200 })).rejects.toBeInstanceOf(WpeUnavailableError);
+  await expect(launchWpeEngine({ runtime: missing, closeTimeoutMs: 200 })).rejects.toBeInstanceOf(
+    WpeUnavailableError,
+  );
 });

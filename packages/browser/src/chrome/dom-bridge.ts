@@ -162,7 +162,14 @@ export async function settleAnimationsScript(limitMs: number): Promise<void> {
 }
 
 /** Keys a closed single-line `<select>` acts on; on Chrome some of them open the native picker. */
-export const SELECT_KEYS: ReadonlySet<string> = new Set(["ArrowDown", "ArrowUp", "Home", "End", "Enter", " "]);
+export const SELECT_KEYS: ReadonlySet<string> = new Set([
+  "ArrowDown",
+  "ArrowUp",
+  "Home",
+  "End",
+  "Enter",
+  " ",
+]);
 
 /**
  * Apply a key to the focused single-line `<select>` without opening its

@@ -103,7 +103,8 @@ interface HelperReply {
 function frameEventOf(header: HelperHeader): WpeFrameEvent | null {
   const { page, sequence, width, height, damagedPixels, damage } = header;
 
-  if (page === undefined || sequence === undefined || width === undefined || height === undefined) return null;
+  if (page === undefined || sequence === undefined || width === undefined || height === undefined)
+    return null;
 
   return { page, sequence, width, height, damagedPixels: damagedPixels ?? 0, damage: damage ?? [] };
 }
@@ -111,7 +112,10 @@ function frameEventOf(header: HelperHeader): WpeFrameEvent | null {
 /** Line-delimited JSON with optional raw payloads, in both directions. */
 class HelperConnection {
   private nextRequestId = 1;
-  private readonly waiting = new Map<number, { resolve: (reply: HelperReply) => void; reject: (error: Error) => void }>();
+  private readonly waiting = new Map<
+    number,
+    { resolve: (reply: HelperReply) => void; reject: (error: Error) => void }
+  >();
   private buffered = new Uint8Array(0);
   private pendingHeader: HelperHeader | null = null;
   private failure: Error | null = null;
@@ -176,12 +180,17 @@ class HelperConnection {
 
       if (newline < 0) return;
 
-      const parsed = v.safeParse(HelperHeaderSchema, JSON.parse(new TextDecoder().decode(this.buffered.subarray(0, newline))));
+      const parsed = v.safeParse(
+        HelperHeaderSchema,
+        JSON.parse(new TextDecoder().decode(this.buffered.subarray(0, newline))),
+      );
 
       this.buffered = this.buffered.subarray(newline + 1);
 
       if (!parsed.success) {
-        this.fail(new Error(`the WPE helper sent a malformed message: ${v.summarize(parsed.issues)}`));
+        this.fail(
+          new Error(`the WPE helper sent a malformed message: ${v.summarize(parsed.issues)}`),
+        );
 
         return;
       }
@@ -231,15 +240,25 @@ class HelperConnection {
     this.waiting.clear();
   }
 
-  request(operation: string, fields: Record<string, HelperFieldValue> = {}, payload?: Uint8Array): Promise<HelperReply> {
+  request(
+    operation: string,
+    fields: Record<string, HelperFieldValue> = {},
+    payload?: Uint8Array,
+  ): Promise<HelperReply> {
     if (this.failure) return Promise.reject(this.failure);
 
     const id = this.nextRequestId++;
-    const header = new Map<string, HelperFieldValue>([["id", id], ["op", operation], ...Object.entries(fields)]);
+    const header = new Map<string, HelperFieldValue>([
+      ["id", id],
+      ["op", operation],
+      ...Object.entries(fields),
+    ]);
 
     if (payload) header.set("bytes", payload.byteLength);
 
-    const reply = new Promise<HelperReply>((resolve, reject) => this.waiting.set(id, { resolve, reject }));
+    const reply = new Promise<HelperReply>((resolve, reject) =>
+      this.waiting.set(id, { resolve, reject }),
+    );
 
     this.child.stdin.write(JSON.stringify(Object.fromEntries(header)) + "\n");
 
@@ -297,11 +316,13 @@ export async function launchWpeEngine(options: WpeEngineOptions = {}): Promise<W
 
   await ensureWpeHelper(runtime);
 
-  const command = wpeHelperCommand(
-    runtime,
-    options.hostFontDirectories ?? HOST_FONT_DIRECTORIES,
-  );
-  const child = Bun.spawn(command, { stdin: "pipe", stdout: "pipe", stderr: "pipe", detached: true });
+  const command = wpeHelperCommand(runtime, options.hostFontDirectories ?? HOST_FONT_DIRECTORIES);
+  const child = Bun.spawn(command, {
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
+    detached: true,
+  });
   const stderrLines: string[] = [];
 
   void (async () => {
@@ -336,10 +357,19 @@ export async function launchWpeEngine(options: WpeEngineOptions = {}): Promise<W
 
   if (!ready) {
     child.kill("SIGKILL");
-    throw new WpeUnavailableError(`the WPE helper did not start: ${stderrLines.join("").slice(-2000)}`);
+    throw new WpeUnavailableError(
+      `the WPE helper did not start: ${stderrLines.join("").slice(-2000)}`,
+    );
   }
 
-  return new WpeEngine(child, connection, pageListeners, ready.webkitVersion ?? "unknown", options.closeTimeoutMs ?? DEFAULT_CLOSE_TIMEOUT_MS, stderrLines);
+  return new WpeEngine(
+    child,
+    connection,
+    pageListeners,
+    ready.webkitVersion ?? "unknown",
+    options.closeTimeoutMs ?? DEFAULT_CLOSE_TIMEOUT_MS,
+    stderrLines,
+  );
 }
 
 /** A retained frame as raw premultiplied ARGB32 rows. */
@@ -446,7 +476,13 @@ class WpeEngine implements WpeBrowserEngine {
 }
 
 type BridgeArgument = number | string;
-type BridgeAnswer = null | boolean | number | string | BridgeAnswer[] | { [key: string]: BridgeAnswer };
+type BridgeAnswer =
+  | null
+  | boolean
+  | number
+  | string
+  | BridgeAnswer[]
+  | { [key: string]: BridgeAnswer };
 type BridgeScript = { toString(): string };
 
 /** Focus parking keeps the element in the isolated world, which the helper's user script keeps alive with the page. */
@@ -474,7 +510,9 @@ function restoreFocusInWorld(): void {
 /** Runs the helper's AUTHOR_STYLED_SELECT_SCRIPT again for selects the page added or restyled since load. */
 function matchAuthorStyledSelectsInWorld(): void {
   // SAFETY: the isolated world's global holds only what the helper's user script and this adapter put on it
-  (globalThis as { cueloopMatchAuthorStyledSelects?: () => void }).cueloopMatchAuthorStyledSelects?.();
+  (
+    globalThis as { cueloopMatchAuthorStyledSelects?: () => void }
+  ).cueloopMatchAuthorStyledSelects?.();
 }
 
 const DISCRETE_INPUT_WAIT_MS = 150;
@@ -487,10 +525,15 @@ const DISCRETE_INPUT_WAIT_MS = 150;
  */
 function deliveredDiscreteInputInWorld(): number {
   // SAFETY: the isolated world's global holds only what the helper's user script and this adapter put on it
-  return (globalThis as { cueloopDiscreteInputsDelivered?: number }).cueloopDiscreteInputsDelivered ?? 0;
+  return (
+    (globalThis as { cueloopDiscreteInputsDelivered?: number }).cueloopDiscreteInputsDelivered ?? 0
+  );
 }
 
-function waitForDiscreteInputInWorld(expected: number, timeoutMilliseconds: number): Promise<boolean> {
+function waitForDiscreteInputInWorld(
+  expected: number,
+  timeoutMilliseconds: number,
+): Promise<boolean> {
   // SAFETY: the isolated world's global holds only what this adapter puts on it
   const holder = globalThis as { cueloopDiscreteInputsDelivered?: number };
   const started = performance.now();
@@ -524,7 +567,10 @@ class WpePage implements WpeEnginePage {
     await this.runInBridge(matchAuthorStyledSelectsInWorld);
     await this.runInBridge(settleAnimationsScript, SETTLE_LIMIT_MS);
     await this.runInBridge(nextPaintScript);
-    const { payload } = await this.connection.request("capture", { page: this.pageId, waitForFrame: true });
+    const { payload } = await this.connection.request("capture", {
+      page: this.pageId,
+      waitForFrame: true,
+    });
 
     if (!payload) throw new Error("WPE helper returned an empty frame");
 
@@ -533,9 +579,18 @@ class WpePage implements WpeEnginePage {
 
   /** The retained frame as raw premultiplied ARGB32 rows, without PNG encoding. */
   async captureRaw(): Promise<WpeRawFrame> {
-    const { header, payload } = await this.connection.request("capture", { page: this.pageId, waitForFrame: false, format: "raw" });
+    const { header, payload } = await this.connection.request("capture", {
+      page: this.pageId,
+      waitForFrame: false,
+      format: "raw",
+    });
 
-    return { pixels: payload ?? new Uint8Array(0), width: header.width ?? 0, height: header.height ?? 0, stride: header.stride ?? 0 };
+    return {
+      pixels: payload ?? new Uint8Array(0),
+      width: header.width ?? 0,
+      height: header.height ?? 0,
+      stride: header.stride ?? 0,
+    };
   }
 
   async dispatch(input: BrowserInput): Promise<void> {
@@ -551,16 +606,25 @@ class WpePage implements WpeEnginePage {
       return;
     }
 
-    const isDiscrete = input.type === "pointer-down" || input.type === "pointer-up" || input.type === "key-down" || input.type === "key-up";
+    const isDiscrete =
+      input.type === "pointer-down" ||
+      input.type === "pointer-up" ||
+      input.type === "key-down" ||
+      input.type === "key-up";
     const { header } = await this.connection.request("input", { page: this.pageId, input });
     const queued = header.discreteInputsQueued ?? 0;
 
     // events the helper handles itself (an open <select> menu) never reach the page; the wait times out
     if (isDiscrete) {
-      const delivered = await this.callBridge(waitForDiscreteInputInWorld, [queued - this.discreteInputOffset, DISCRETE_INPUT_WAIT_MS]);
+      const delivered = await this.callBridge(waitForDiscreteInputInWorld, [
+        queued - this.discreteInputOffset,
+        DISCRETE_INPUT_WAIT_MS,
+      ]);
 
       // an event the page never received would stall every later wait; count from here instead
-      if (delivered === false) this.discreteInputOffset = queued - Number(await this.callBridge(deliveredDiscreteInputInWorld, []));
+      if (delivered === false)
+        this.discreteInputOffset =
+          queued - Number(await this.callBridge(deliveredDiscreteInputInWorld, []));
     }
 
     if (input.type === "wheel") await this.runInBridge(nextPaintScript);

@@ -424,7 +424,10 @@ class ChromePage implements EnginePage {
 
         return;
       case "key-down":
-        if (SELECT_KEYS.has(input.key) && (await this.callBridge(selectKeyScript, [input.key, "down"], true)).value === true) {
+        if (
+          SELECT_KEYS.has(input.key) &&
+          (await this.callBridge(selectKeyScript, [input.key, "down"], true)).value === true
+        ) {
           this.selectHeldKeys.add(input.key);
 
           return;
