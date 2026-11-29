@@ -35,6 +35,7 @@ export function Toast({ title, body, onDismiss, theme }: ToastProps): React.Reac
       width={width}
       height={height}
       background={tokens.elevated}
+      zIndex={1}
       onDismiss={onDismiss}
       theme={theme}
     >
