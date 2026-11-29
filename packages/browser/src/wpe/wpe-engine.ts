@@ -50,12 +50,15 @@ function delay(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds).unref());
 }
 
+/**
+ * `hostFontDirectories` are mounted read-only over a runtime root's fonts, so
+ * both engines resolve the same fonts. `onFrameEvent` receives every
+ * unsolicited frame event: sequence, damage rectangles and damaged pixels.
+ */
 export interface WpeEngineOptions {
   runtime?: WpeRuntime;
   closeTimeoutMs?: number;
-  /** Host font directories mounted read-only over the runtime's, so both engines resolve the same fonts. */
   hostFontDirectories?: string[];
-  /** Receives every unsolicited frame event: sequence, damage rectangles and damaged pixel count. */
   onFrameEvent?: (event: WpeFrameEvent) => void;
 }
 
@@ -476,13 +479,8 @@ class WpeEngine implements WpeBrowserEngine {
 }
 
 type BridgeArgument = number | string;
-type BridgeAnswer =
-  | null
-  | boolean
-  | number
-  | string
-  | BridgeAnswer[]
-  | { [key: string]: BridgeAnswer };
+const DeliveredInputCountSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
+
 type BridgeScript = { toString(): string };
 
 /** Focus parking keeps the element in the isolated world, which the helper's user script keeps alive with the page. */
@@ -616,38 +614,56 @@ class WpePage implements WpeEnginePage {
 
     // events the helper handles itself (an open <select> menu) never reach the page; the wait times out
     if (isDiscrete) {
-      const delivered = await this.callBridge(waitForDiscreteInputInWorld, [
+      const delivered = await this.callBridge(v.boolean(), waitForDiscreteInputInWorld, [
         queued - this.discreteInputOffset,
         DISCRETE_INPUT_WAIT_MS,
       ]);
 
       // an event the page never received would stall every later wait; count from here instead
-      if (delivered === false)
-        this.discreteInputOffset =
-          queued - Number(await this.callBridge(deliveredDiscreteInputInWorld, []));
+      if (delivered === false) {
+        const deliveredCount = await this.callBridge(
+          DeliveredInputCountSchema,
+          deliveredDiscreteInputInWorld,
+          [],
+        );
+
+        if (deliveredCount !== null) this.discreteInputOffset = queued - deliveredCount;
+      }
     }
 
     if (input.type === "wheel") await this.runInBridge(nextPaintScript);
   }
 
   async targetAt(point: CssPoint): Promise<BrowserTarget | null> {
-    const answer = await this.callBridge(targetAtScript, [point.x, point.y]);
-    const parsed = v.safeParse(BrowserTargetSchema, answer);
+    return this.callBridge(BrowserTargetSchema, targetAtScript, [point.x, point.y]);
+  }
+
+  async runInBridge(script: BridgeScript, ...scriptArguments: BridgeArgument[]): Promise<void> {
+    await this.requestBridge(script, scriptArguments);
+  }
+
+  /** The page can reach the isolated world, so its answer is parsed like any input from outside; null when it does not fit. */
+  async callBridge<Schema extends v.GenericSchema>(
+    schema: Schema,
+    script: BridgeScript,
+    scriptArguments: BridgeArgument[],
+  ): Promise<v.InferOutput<Schema> | null> {
+    const parsed = v.safeParse(
+      schema,
+      JSON.parse((await this.requestBridge(script, scriptArguments)) ?? "null"),
+    );
 
     return parsed.success ? parsed.output : null;
   }
 
-  async runInBridge(script: BridgeScript, ...scriptArguments: BridgeArgument[]): Promise<void> {
-    await this.callBridge(script, scriptArguments);
-  }
-
-  /** Run a serialized function in the page's isolated world and return its JSON-parsed answer. */
-  async callBridge(script: BridgeScript, scriptArguments: BridgeArgument[]): Promise<BridgeAnswer> {
+  private async requestBridge(
+    script: BridgeScript,
+    scriptArguments: BridgeArgument[],
+  ): Promise<string | undefined> {
     const body = `return (${script.toString()})(...${JSON.stringify(scriptArguments)});`;
     const { header } = await this.connection.request("call", { page: this.pageId, body });
-    const answer: BridgeAnswer = JSON.parse(header.result ?? "null");
 
-    return answer;
+    return header.result;
   }
 
   async close(): Promise<void> {
