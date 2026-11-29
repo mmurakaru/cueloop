@@ -1,5 +1,14 @@
 # @cueloop/daemon
 
+## 0.1.0-alpha.121
+
+### Patch Changes
+
+- Updated dependencies [[`ef4e6c2`](https://github.com/mmurakaru/cueloop/commit/ef4e6c2b47191c6d481c17e616fa46226a11cf10)]:
+  - @cueloop/extension-api@0.1.0-alpha.121
+  - @cueloop/schema@0.1.0-alpha.121
+  - @cueloop/sync@0.1.0-alpha.121
+
 ## 0.1.0-alpha.120
 
 ### Patch Changes

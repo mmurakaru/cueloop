@@ -1,6 +1,6 @@
 {
   "name": "@cueloop/browser",
-  "version": "0.1.0-alpha.120",
+  "version": "0.1.0-alpha.121",
   "description": "Engine-neutral browser sessions for rendering interactive HTML artifacts as frames",
   "homepage": "https://github.com/mmurakaru/cueloop#readme",
   "bugs": {
