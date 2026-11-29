@@ -21,6 +21,7 @@ export const docsNav: NavGroup[] = [
     items: [
       { title: "Review agent work", href: "/docs/concepts/plan-diff-review/" },
       { title: "Review diffs", href: "/docs/concepts/diffs/" },
+      { title: "Review HTML prototypes", href: "/docs/concepts/html-prototypes/" },
       { title: "Share a Thread", href: "/docs/sharing/" },
       { title: "Connect coding agents", href: "/docs/agents/" },
     ],

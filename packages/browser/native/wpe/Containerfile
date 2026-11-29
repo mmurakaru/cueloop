@@ -1,0 +1,7 @@
+# The WPE runtime root for cueloop's WPE adapter: Debian sid ships WPE WebKit
+# 2.54 with the WPEPlatform API. The helper is built inside it (build-helper.sh).
+FROM docker.io/library/debian:sid
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    libwpewebkit-2.0-1 bubblewrap xdg-dbus-proxy fontconfig fonts-dejavu-core \
+    libwpewebkit-2.0-dev libjson-glib-dev libcairo2-dev libpng-dev gcc libc6-dev pkg-config \
+ && rm -rf /var/lib/apt/lists/*

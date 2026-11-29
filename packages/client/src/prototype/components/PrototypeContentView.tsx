@@ -1,54 +1,48 @@
 /**
- * Prototype review surface: renders the HTML screenshot into a reserved cell
- * region via the kitty graphics protocol, and turns a click into a DOM-element
+ * Prototype review surface: shows the page's latest frame in the content region
+ * through OpenTUI's image renderable, and turns a click into a DOM-element
  * selection that opens the shared compose card - the same edit primitive plan
- * and diff use - so a note anchors to an element rather than a text span. The
- * image is painted directly (not through
- * OpenTUI's ImageRenderable, which does not display in every terminal): the
- * region's cells are never repainted, and the picture is re-placed after each
- * frame so it survives OpenTUI's own draws.
+ * and diff use - so a note anchors to an element rather than a text span. In
+ * interact mode (`i`) the pointer, wheel and keyboard go to the page instead.
  */
 
 import React, { useEffect, useRef, useState } from "react";
 import type { BoxRenderable } from "@opentui/core";
-import * as v from "valibot";
-import { useKeyboard, useRenderer } from "@opentui/react";
+import { useKeyboard, usePaste, useRenderer } from "@opentui/react";
 import type { Theme } from "../../appearance/theme";
 import { useComponentTheme } from "../../appearance/components/theme-context";
 import { Composer, DiscussionCard } from "../../annotations/components/AnnotationCards";
 import { annotationPaletteFor } from "../../annotations/annotation-palette";
+import type { BrowserSession } from "@cueloop/browser";
 import {
+  type ComposerPlacement,
+  composerPlacement,
   cssBoxToCell,
   imageCellToCss,
-  prototypeRendererFactory,
+  openPrototypeSession,
   type PrototypeElement,
-  type PrototypeRenderer,
   type PrototypeViewport,
 } from "../prototype-browser";
-import {
-  deleteKittyImage,
-  placeKittyImage,
-  resolveTransmitMedium,
-  transmitKittyImage,
-  type CellRegion,
-} from "../../terminal/kitty-image";
+import { pointerButtonOf, terminalKeyToBrowserInput } from "../prototype-input";
 
 export interface PrototypeContentViewProps {
-  prototypePath: string;
+  prototypeHtml: string;
   canComment: boolean;
   onCommentElement: (element: PrototypeElement, body: string) => void;
-  onComposingChange?: (active: boolean) => void;
+  onOwnsKeyboardChange?: (owns: boolean) => void;
   hidden?: boolean;
   theme?: Theme;
 }
 
 type SheetStatus = "loading" | "ready" | "unsupported" | "error";
 
-const OVERLAY_ROWS = 3;
+/** Rows the compose card is given to grow into as a comment wraps, frame included. */
+const COMPOSE_ROOM_ROWS = 8;
 /** Compose-card width, so the floating composer reads like the plan/diff one
  *  instead of shrinking to its content. */
 const COMPOSE_COLS = 46;
-const PROTOTYPE_IMAGE_ID = 811;
+/** Pasted text is typed in pieces below the session's per-input text limit. */
+const PASTE_PIECE_CHARACTERS = 1024;
 /** Page pixels scrolled per wheel notch. */
 const SCROLL_STEP = 240;
 // The capture viewport width in CSS pixels; its height matches the region's
@@ -70,6 +64,14 @@ function cellHeightOverWidth(renderer: {
   }
 
   return resolution.height / renderer.terminalHeight / (resolution.width / renderer.terminalWidth);
+}
+
+/** The view's screen cells, from the region box's layout. */
+interface CellRegion {
+  column: number;
+  row: number;
+  columns: number;
+  rows: number;
 }
 
 function regionOf(box: BoxRenderable | null): CellRegion | null {
@@ -136,10 +138,10 @@ function terminalColorScheme(textColor: string): "dark" | "light" {
 }
 
 function PrototypeContentViewImpl({
-  prototypePath,
+  prototypeHtml,
   canComment,
   onCommentElement,
-  onComposingChange,
+  onOwnsKeyboardChange,
   hidden = false,
   theme,
 }: PrototypeContentViewProps): React.ReactNode {
@@ -147,12 +149,9 @@ function PrototypeContentViewImpl({
   const palette = annotationPaletteFor(tokens);
   const renderer = useRenderer();
   const regionRef = useRef<BoxRenderable | null>(null);
-  const browserRef = useRef<PrototypeRenderer | null>(null);
+  const browserRef = useRef<BrowserSession | null>(null);
   const launchedRef = useRef(false);
   const viewportRef = useRef<PrototypeViewport>({ width: CAPTURE_WIDTH, height: 800 });
-  const pngRef = useRef<Uint8Array | null>(null);
-  const transmittedRef = useRef<Uint8Array | null>(null);
-  const paintRef = useRef<() => void>(() => undefined);
   const launchRef = useRef<() => void>(() => undefined);
   const hiddenRef = useRef(hidden);
 
@@ -163,75 +162,35 @@ function PrototypeContentViewImpl({
   const [status, setStatus] = useState<SheetStatus>("loading");
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [selected, setSelected] = useState<PrototypeElement | null>(null);
-  const [overlayCell, setOverlayCell] = useState<{
-    left: number;
-    top: number;
-    regionColumns: number;
-  } | null>(null);
+  const [overlayCell, setOverlayCell] = useState<
+    (ComposerPlacement & { regionColumns: number }) | null
+  >(null);
   const [composing, setComposing] = useState(false);
+  // interacting: the page receives the mouse and keyboard; otherwise a click annotates
+  const [interacting, setInteracting] = useState(false);
 
-  const setPng = (png: Uint8Array): void => {
-    pngRef.current = png;
-    transmittedRef.current = null;
-    paintRef.current();
-  };
+  const [png, setPng] = useState<Uint8Array | null>(null);
 
-  // Every frame: start the browser once layout is known, then keep the picture
-  // asserted over its cells. The kitty emission (transmit once, cheap re-place
-  // after) is skipped when the renderer has no raw writeOut channel (the test
-  // harness), but the launch trigger still runs.
+  // Every frame: start the browser once layout is known. The renderer owns the
+  // picture itself (the <image> below), so nothing is written to the terminal here.
   useEffect(() => {
     if (!renderer) return;
 
-    const rendererOutput = v.safeParse(v.object({ writeOut: v.function() }), renderer);
-    const rawWrite = rendererOutput.success ? rendererOutput.output.writeOut : null;
-    const write = rawWrite ? (chunk: string) => rawWrite.call(renderer, chunk) : null;
-    const medium = resolveTransmitMedium();
-    const paint = (): void => {
-      if (!write) return;
-
-      // an app overlay is covering the sheet: pull the image so it does not show
-      // through the overlay's cells, and re-transmit once the overlay closes
-      if (hiddenRef.current) {
-        if (transmittedRef.current !== null) {
-          deleteKittyImage(write, PROTOTYPE_IMAGE_ID);
-          transmittedRef.current = null;
-        }
-
-        return;
-      }
-
-      const region = regionOf(regionRef.current);
-      const png = pngRef.current;
-
-      if (!region || !png) return;
-
-      if (transmittedRef.current !== png) {
-        transmitKittyImage(write, png, region, PROTOTYPE_IMAGE_ID, medium);
-        transmittedRef.current = png;
-      } else {
-        placeKittyImage(write, region, PROTOTYPE_IMAGE_ID);
-      }
-    };
-
-    paintRef.current = paint;
-    const onFrame = (): void => {
-      launchRef.current();
-      paint();
-    };
+    const onFrame = (): void => launchRef.current();
 
     renderer.on("frame", onFrame);
 
     return () => {
       renderer.off("frame", onFrame);
-
-      if (write) deleteKittyImage(write, PROTOTYPE_IMAGE_ID);
     };
   }, [renderer]);
 
   useEffect(() => {
-    onComposingChange?.(composing);
-  }, [composing, onComposingChange]);
+    onOwnsKeyboardChange?.(composing || interacting);
+  }, [composing, interacting, onOwnsKeyboardChange]);
+
+  // leaving the view (another Thread opened) hands the keyboard back to the app
+  useEffect(() => () => onOwnsKeyboardChange?.(false), [onOwnsKeyboardChange]);
 
   const unmountedRef = useRef(false);
 
@@ -260,15 +219,13 @@ function PrototypeContentViewImpl({
     viewportRef.current = capture.viewport;
     void (async () => {
       try {
-        const browser = await prototypeRendererFactory()({
-          filePath: prototypePath,
-          viewport: capture.viewport,
-          deviceScaleFactor: capture.deviceScaleFactor,
+        const browser = await openPrototypeSession(prototypeHtml, {
+          viewport: { ...capture.viewport, deviceScaleFactor: capture.deviceScaleFactor },
           colorScheme: terminalColorScheme(tokens.text),
         });
 
-        // the sheet may have unmounted while Chromium was launching; close the
-        // late arrival instead of leaking the process
+        // the sheet may have unmounted while the browser was launching; close the
+        // late arrival instead of leaking the page
         if (unmountedRef.current) {
           void browser.close();
 
@@ -276,12 +233,25 @@ function PrototypeContentViewImpl({
         }
 
         browserRef.current = browser;
-        setPng(await browser.screenshot());
-        setStatus("ready");
+
+        // the session captures after load and after any input that may change
+        // the page, keeping only the latest frame for a slow terminal
+        for await (const frame of browser.frames()) {
+          setPng(frame.png);
+          setStatus("ready");
+        }
+
+        if (!unmountedRef.current) {
+          setErrorMessage("the browser session ended; reopen the prototype to continue");
+          setStatus("error");
+        }
       } catch (error) {
         setErrorMessage(error instanceof Error ? error.message : String(error));
         setStatus("error");
       }
+
+      // a page that is gone cannot own the keyboard
+      setInteracting(false);
     })();
   };
 
@@ -289,26 +259,84 @@ function PrototypeContentViewImpl({
     launchRef.current = launch;
   });
 
-  const refresh = async (): Promise<void> => {
-    const browser = browserRef.current;
-
-    if (browser) setPng(await browser.screenshot());
-  };
-
   const clearSelection = (): void => {
     setSelected(null);
     setOverlayCell(null);
     setComposing(false);
   };
 
-  // While the compose textarea owns the keyboard, the global keymap is
-  // suppressed, so escape-to-cancel is handled here - matching the plan
+  const send = (input: Parameters<BrowserSession["dispatch"]>[0]): void => {
+    void browserRef.current?.dispatch(input).catch(() => undefined);
+  };
+
+  const setInteractive = (next: boolean): void => {
+    clearSelection();
+    setInteracting(next);
+    // the page's focused field keeps its caret only while it owns the keyboard
+    send({ type: "focus", focused: next });
+  };
+
+  // While the compose textarea or the interactive page owns the keyboard, the
+  // global keymap is suppressed, so escape is handled here - matching the plan
   // composer, where escape closes the overlay.
   useKeyboard((key) => {
-    if (composing && key.name === "escape") clearSelection();
+    if (composing) {
+      if (key.name === "escape") clearSelection();
+
+      return;
+    }
+
+    if (status !== "ready" || hiddenRef.current) return;
+
+    if (interacting) {
+      if (key.name === "escape") return setInteractive(false);
+
+      for (const input of terminalKeyToBrowserInput(key)) send(input);
+
+      return;
+    }
+
+    if (key.name === "i" && !key.ctrl && !key.meta) setInteractive(true);
   });
 
-  const onRegionMouseDown = (event: { x: number; y: number }): void => {
+  // a paste while interacting is typed into the page, in pieces the session accepts
+  usePaste((event) => {
+    if (!interacting || status !== "ready" || hiddenRef.current) return;
+
+    event.preventDefault();
+    const characters = [...new TextDecoder().decode(event.bytes)];
+
+    for (let start = 0; start < characters.length; start += PASTE_PIECE_CHARACTERS) {
+      send({
+        type: "text",
+        text: characters.slice(start, start + PASTE_PIECE_CHARACTERS).join(""),
+      });
+    }
+  });
+
+  const cssPointOf = (event: { x: number; y: number }) => {
+    const region = regionOf(regionRef.current);
+
+    if (!region) return null;
+
+    return imageCellToCss(
+      event,
+      { x: region.column, y: region.row, width: region.columns, height: region.rows },
+      viewportRef.current,
+    );
+  };
+
+  const onRegionMouseDown = (event: { x: number; y: number; button: number }): void => {
+    if (interacting) {
+      const point = cssPointOf(event);
+
+      if (status === "ready" && point) {
+        send({ type: "pointer-down", point, button: pointerButtonOf(event.button) });
+      }
+
+      return;
+    }
+
     const browser = browserRef.current;
     const region = regionOf(regionRef.current);
 
@@ -325,24 +353,24 @@ function PrototypeContentViewImpl({
     if (!cssPoint) return;
 
     void (async () => {
-      const element = await browser.elementAt(cssPoint.x, cssPoint.y);
+      const element = await browser.targetAt(cssPoint);
 
       if (!element) return;
 
-      const cell = cssBoxToCell(element.box, geometry, viewportRef.current);
-      const topRaw = cell.row - geometry.y;
+      const cell = cssBoxToCell(element.rect, geometry, viewportRef.current);
+      const placement = composerPlacement(
+        { ...cell, column: cell.column - geometry.x, row: cell.row - geometry.y },
+        { columns: geometry.width, rows: geometry.height },
+        { columns: Math.min(COMPOSE_COLS, geometry.width), rows: COMPOSE_ROOM_ROWS },
+      );
 
       setSelected(element);
-      setOverlayCell({
-        left: Math.max(0, cell.column - geometry.x),
-        top: Math.max(0, topRaw < OVERLAY_ROWS ? topRaw + 1 : topRaw - OVERLAY_ROWS),
-        regionColumns: geometry.width,
-      });
+      setOverlayCell({ ...placement, regionColumns: geometry.width });
 
       // selecting an element opens the compose card directly, the same edit
       // primitive plan and diff use - there is no intermediate marker toolbar
       if (canComment) {
-        onComposingChange?.(true);
+        onOwnsKeyboardChange?.(true);
         setComposing(true);
       } else {
         setComposing(false);
@@ -353,19 +381,37 @@ function PrototypeContentViewImpl({
     });
   };
 
-  const onRegionScroll = (event: { scroll?: { direction: string } }): void => {
+  const onRegionScroll = (event: {
+    x: number;
+    y: number;
+    scroll?: { direction: string };
+  }): void => {
     const browser = browserRef.current;
+    const point = cssPointOf(event);
 
-    if (status !== "ready" || !browser) return;
+    if (status !== "ready" || !browser || !point) return;
 
-    const delta = event.scroll?.direction === "up" ? -SCROLL_STEP : SCROLL_STEP;
+    const deltaY = event.scroll?.direction === "up" ? -SCROLL_STEP : SCROLL_STEP;
 
     // a selection would drift once the page scrolls under it, so drop it
     clearSelection();
-    void browser
-      .scrollBy(delta)
-      .then(() => refresh())
-      .catch(() => undefined);
+    void browser.dispatch({ type: "wheel", point, deltaX: 0, deltaY }).catch(() => undefined);
+  };
+
+  const onRegionMouseUp = (event: { x: number; y: number; button: number }): void => {
+    const point = cssPointOf(event);
+
+    if (interacting && status === "ready" && point) {
+      send({ type: "pointer-up", point, button: pointerButtonOf(event.button) });
+    }
+  };
+
+  const onRegionMouseMove = (event: { x: number; y: number }): void => {
+    const point = cssPointOf(event);
+
+    // hover only reaches the page while it owns the pointer, so annotating
+    // never pays for a capture per mouse movement
+    if (interacting && status === "ready" && point) send({ type: "pointer-move", point });
   };
 
   const commit = (body: string): void => {
@@ -381,7 +427,9 @@ function PrototypeContentViewImpl({
   const overlayStyle = {
     position: "absolute" as const,
     left: overlayCell?.left ?? 0,
-    top: Math.max(0, overlayCell?.top ?? 0),
+    ...(overlayCell && "bottom" in overlayCell
+      ? { bottom: Math.max(0, overlayCell.bottom) }
+      : { top: Math.max(0, overlayCell?.top ?? 0) }),
     flexDirection: "column" as const,
     backgroundColor: tokens.elevated,
   };
@@ -409,8 +457,33 @@ function PrototypeContentViewImpl({
         style={{ flexGrow: 1 }}
         onSizeChange={launch}
         onMouseDown={onRegionMouseDown}
+        onMouseUp={onRegionMouseUp}
+        onMouseMove={onRegionMouseMove}
+        onMouseDrag={onRegionMouseMove}
         onMouseScroll={onRegionScroll}
-      />
+      >
+        {png && !hidden ? (
+          <image source={png} fit="fill" style={{ width: "100%", height: "100%" }} />
+        ) : null}
+      </box>
+      {status === "ready" && !composing ? (
+        <box
+          style={{
+            position: "absolute",
+            left: 1,
+            bottom: 0,
+            paddingLeft: 1,
+            paddingRight: 1,
+            backgroundColor: tokens.elevated,
+          }}
+        >
+          <text fg={interacting ? tokens.text : tokens.textDim}>
+            {interacting
+              ? "interacting with the page - esc to annotate"
+              : "click annotates - i interact"}
+          </text>
+        </box>
+      ) : null}
       {status !== "ready" ? (
         <box style={{ position: "absolute", left: 2, top: 1 }}>
           <text fg={tokens.textDim}>{statusLine(status, errorMessage)}</text>

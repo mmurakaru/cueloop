@@ -223,6 +223,23 @@ function menuModalHandled(
   return true;
 }
 
+/** An app dialog (settings or keybinds) takes the keys while open: settings reads them, keybinds closes on escape. */
+function menuDialogHandled(
+  dialog: {
+    open: "keybinds" | "settings" | null;
+    close: () => void;
+    settingsKey: (name: string) => void;
+  },
+  key: { name: string },
+): boolean {
+  if (dialog.open === null) return false;
+
+  if (dialog.open === "settings") dialog.settingsKey(key.name);
+  else if (key.name === "escape") dialog.close();
+
+  return true;
+}
+
 /** True while a menu, an overlay, or the share dialog owns the keyboard instead of the thread view. */
 function keyboardOwnedElsewhere(
   menuOwnsKeyboard: boolean,
@@ -895,7 +912,7 @@ export function App({
     () => undefined,
   );
   const agentInvoke = useRef<((commentId?: string) => void) | undefined>(undefined);
-  const [prototypeComposing, setPrototypeComposing] = useState(false);
+  const [prototypeOwnsKeyboard, setPrototypeOwnsKeyboard] = useState(false);
   const [welcomeComposing, setWelcomeComposing] = useState(false);
   // inline body edit: the markdown editor owns the thread pane and all keys while open
   const canEditBody = canEditThreadBody(threadViewActive, isDiff, isOwner, resolved);
@@ -1118,6 +1135,12 @@ export function App({
     return true;
   };
 
+  const appDialog = {
+    open: menuDialog,
+    close: () => setMenuDialog(null),
+    settingsKey: handleSettingsKey,
+  };
+
   useKeyboard((key) => {
     if (quitKeyHandled(key, onExit)) return;
 
@@ -1128,6 +1151,10 @@ export function App({
     if (shareDialogOpen) return;
 
     if (menuModalHandled(menuControl, key)) return;
+
+    // the interactive prototype page owns every key, tab and enter included, until
+    // escape - except while an app dialog opened over it, which takes the keys first
+    if (prototypeOwnsKeyboard) return void menuDialogHandled(appDialog, key);
 
     if (paneCycleRequested(key, overlay, menuOwnsKeyboard, threadComposing)) {
       return cyclePanes(Boolean(key.shift));
@@ -1148,12 +1175,10 @@ export function App({
     if (threadSurfaceHandledKey(key)) return;
 
     // A compose textarea owns the keyboard while open: let it receive the typed note instead of the
-    // global keymap acting on each letter (the prototype, and the bare-shell welcome playground).
-    if (prototypeComposing || welcomeComposing) return;
+    // global keymap acting on each letter (the bare-shell welcome playground).
+    if (welcomeComposing) return;
 
-    if (menuDialog === "settings") return void handleSettingsKey(key.name);
-
-    if (menuDialog) return void (key.name === "escape" && setMenuDialog(null));
+    if (menuDialogHandled(appDialog, key)) return;
 
     // the toast is non-modal: escape only dismisses it when nothing else owns
     // escape, so an open overlay (compose, submit, prompt, walk) still cancels
@@ -1299,7 +1324,7 @@ export function App({
     setMode,
     dispatch,
   });
-  const { showOwnerActions, showDiffRefresh, prototypeCanComment, chromeHidden, prototypePath } =
+  const { showOwnerActions, showDiffRefresh, prototypeCanComment, chromeHidden, prototypeHtml } =
     buildRenderFlags({
       session: activeSession,
       isOwner,
@@ -1444,10 +1469,10 @@ export function App({
                         editingBody: bodyEditing.editing,
                         prototype: (
                           <PrototypePixels
-                            prototypePath={prototypePath}
+                            prototypeHtml={prototypeHtml}
                             canComment={prototypeCanComment}
                             onCommentElement={onCommentPrototype}
-                            onComposingChange={setPrototypeComposing}
+                            onOwnsKeyboardChange={setPrototypeOwnsKeyboard}
                             hidden={chromeHidden}
                           />
                         ),

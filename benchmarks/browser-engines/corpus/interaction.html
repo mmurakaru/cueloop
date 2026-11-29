@@ -1,0 +1,167 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Interaction corpus</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+        background: #f6f7fb;
+        color: #141822;
+      }
+      .status {
+        position: fixed;
+        left: 820px;
+        width: 360px;
+        height: 28px;
+        padding: 4px 8px;
+        background: #fff;
+        border: 1px solid #ccd;
+        border-radius: 6px;
+        font: 13px monospace;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      #counter {
+        font: inherit;
+        padding: 8px 16px;
+        border-radius: 8px;
+        border: 1px solid #4f6bed;
+        background: #4f6bed;
+        color: #fff;
+      }
+      #hover {
+        padding: 14px;
+        border: 1px dashed #889;
+        border-radius: 8px;
+      }
+      #hover:hover {
+        background: #ffe8a3;
+        border-color: #c90;
+      }
+      input,
+      select,
+      textarea {
+        font: inherit;
+        padding: 6px 8px;
+        border: 1px solid #bbc;
+        border-radius: 6px;
+      }
+      :focus-visible {
+        outline: 3px solid #4f6bed;
+        outline-offset: 2px;
+      }
+      .tall {
+        height: 1400px;
+        background: linear-gradient(#fff, #dfe4ff);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="status" id="s-count" style="top: 10px">count:0</div>
+    <div class="status" id="s-hover" style="top: 44px">hover:0</div>
+    <div class="status" id="s-name" style="top: 78px">name:</div>
+    <div class="status" id="s-keys" style="top: 112px">keys:</div>
+    <div class="status" id="s-focus" style="top: 146px">focus:</div>
+    <div class="status" id="s-plan" style="top: 180px">plan:basic</div>
+    <div class="status" id="s-agree" style="top: 214px">agree:false</div>
+    <div class="status" id="s-submit" style="top: 248px">submit:</div>
+    <div class="status" id="s-scroll" style="top: 282px">scroll:0</div>
+    <div class="status" id="s-js" style="top: 316px">js:</div>
+    <main>
+      <button
+        id="counter"
+        style="position: absolute; left: 40px; top: 30px; width: 120px; height: 40px"
+      >
+        Count
+      </button>
+      <div id="hover" style="position: absolute; left: 40px; top: 90px; width: 300px; height: 60px">
+        Hover over me
+      </div>
+      <form id="form">
+        <input
+          id="name"
+          name="name"
+          required
+          placeholder="Name"
+          style="position: absolute; left: 40px; top: 180px; width: 300px; height: 36px"
+        />
+        <select
+          id="plan"
+          style="position: absolute; left: 40px; top: 236px; width: 200px; height: 36px"
+        >
+          <option value="basic">Basic</option>
+          <option value="team">Team</option>
+          <option value="org">Org</option>
+        </select>
+        <input
+          type="checkbox"
+          id="agree"
+          style="position: absolute; left: 40px; top: 296px; width: 20px; height: 20px"
+        /><label for="agree" style="position: absolute; left: 70px; top: 294px"
+          >Agree to terms</label
+        >
+        <button
+          id="submit"
+          type="submit"
+          style="position: absolute; left: 40px; top: 336px; width: 120px; height: 40px"
+        >
+          Submit
+        </button>
+      </form>
+      <div class="tall" style="position: absolute; left: 0; top: 400px; width: 780px"></div>
+    </main>
+    <script>
+      const set = (id, text) => {
+        document.getElementById(id).textContent = text;
+      };
+      let count = 0,
+        hovers = 0,
+        keys = [];
+      document
+        .getElementById("counter")
+        .addEventListener("click", () => set("s-count", "count:" + ++count));
+      document
+        .getElementById("hover")
+        .addEventListener("mouseenter", () => set("s-hover", "hover:" + ++hovers));
+      const name = document.getElementById("name");
+      name.addEventListener("input", () => set("s-name", "name:" + name.value));
+      document.addEventListener("keydown", (e) => {
+        keys.push(e.key + (e.shiftKey ? "+S" : "") + "/" + e.code);
+        keys = keys.slice(-2);
+        set("s-keys", "keys:" + keys.join(" "));
+      });
+      document.addEventListener("focusin", (e) =>
+        set("s-focus", "focus:" + (e.target.id || e.target.tagName)),
+      );
+      document
+        .getElementById("plan")
+        .addEventListener("change", (e) => set("s-plan", "plan:" + e.target.value));
+      document
+        .getElementById("agree")
+        .addEventListener("change", (e) => set("s-agree", "agree:" + e.target.checked));
+      document.getElementById("form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        set("s-submit", "submit:" + new FormData(e.target).get("name"));
+      });
+      addEventListener("scroll", () => set("s-scroll", "scroll:" + Math.round(scrollY)));
+      set(
+        "s-js",
+        "js:" +
+          [
+            typeof Promise,
+            typeof structuredClone,
+            CSS.supports("display:grid"),
+            CSS.supports("selector(:has(a))"),
+            typeof Intl.Segmenter,
+          ].join(","),
+      );
+    </script>
+  </body>
+</html>

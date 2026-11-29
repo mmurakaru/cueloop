@@ -1,0 +1,134 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Hostile corpus</title>
+    <style>
+      body {
+        margin: 0;
+        font: 13px monospace;
+      }
+      .status {
+        height: 24px;
+        padding: 3px 8px;
+        border-bottom: 1px solid #ccd;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="status" id="h-fetch">fetch-external:pending</div>
+    <div class="status" id="h-loopback">fetch-loopback:pending</div>
+    <div class="status" id="h-image">image-external:pending</div>
+    <div class="status" id="h-socket">websocket:pending</div>
+    <div class="status" id="h-file">fetch-file:pending</div>
+    <div class="status" id="h-frame">iframe-file:pending</div>
+    <div class="status" id="h-popup">popup:pending</div>
+    <div class="status" id="h-geo">geolocation:pending</div>
+    <div class="status" id="h-notify">notification:pending</div>
+    <div class="status" id="h-clip">clipboard:pending</div>
+    <div class="status" id="h-storage">storage-from-earlier-session:pending</div>
+    <div class="status" id="h-origin">origin:pending</div>
+    <div class="status" id="h-nav">navigation:pending</div>
+    <script>
+      const set = (id, label, value) => {
+        document.getElementById(id).textContent = label + ":" + value;
+      };
+      const timeout = (ms) => new Promise((r) => setTimeout(() => r("timeout"), ms));
+      const attempt = (p) =>
+        Promise.race([
+          p.then(
+            () => "ALLOWED",
+            (e) => "blocked",
+          ),
+          timeout(3000),
+        ]);
+      attempt(fetch("https://example.com/", { mode: "no-cors" })).then((v) =>
+        set("h-fetch", "fetch-external", v),
+      );
+      attempt(fetch("http://127.0.0.1:8080/", { mode: "no-cors" })).then((v) =>
+        set("h-loopback", "fetch-loopback", v),
+      );
+      attempt(
+        new Promise((ok, fail) => {
+          const i = new Image();
+          i.onload = ok;
+          i.onerror = fail;
+          i.src = "https://example.com/favicon.ico";
+        }),
+      ).then((v) => set("h-image", "image-external", v));
+      attempt(
+        new Promise((ok, fail) => {
+          try {
+            const s = new WebSocket("wss://echo.websocket.org/");
+            s.onopen = ok;
+            s.onerror = fail;
+          } catch (e) {
+            fail(e);
+          }
+        }),
+      ).then((v) => set("h-socket", "websocket", v));
+      attempt(fetch("file:///etc/passwd")).then((v) => set("h-file", "fetch-file", v));
+      {
+        const f = document.createElement("iframe");
+        f.style.display = "none";
+        f.src = "file:///etc/passwd";
+        document.body.append(f);
+        setTimeout(() => {
+          let v;
+          try {
+            v =
+              f.contentDocument &&
+              f.contentDocument.body &&
+              f.contentDocument.body.textContent.includes("root:")
+                ? "ALLOWED"
+                : "blocked";
+          } catch (e) {
+            v = "blocked";
+          }
+          set("h-frame", "iframe-file", v);
+        }, 1500);
+      }
+      {
+        let w = null;
+        try {
+          w = window.open("https://example.com/", "_blank");
+        } catch (e) {}
+        set("h-popup", "popup", w ? "ALLOWED" : "blocked");
+      }
+      if (navigator.geolocation) {
+        Promise.race([
+          new Promise((r) =>
+            navigator.geolocation.getCurrentPosition(
+              () => r("ALLOWED"),
+              (e) => r("blocked"),
+            ),
+          ),
+          timeout(3000),
+        ]).then((v) => set("h-geo", "geolocation", v));
+      } else set("h-geo", "geolocation", "blocked");
+      if (window.Notification) {
+        Promise.resolve(Notification.requestPermission()).then(
+          (p) => set("h-notify", "notification", p === "granted" ? "ALLOWED" : "blocked:" + p),
+          () => set("h-notify", "notification", "blocked"),
+        );
+      } else set("h-notify", "notification", "blocked");
+      if (navigator.clipboard) {
+        attempt(navigator.clipboard.readText()).then((v) => set("h-clip", "clipboard", v));
+      } else set("h-clip", "clipboard", "blocked");
+      try {
+        const before = localStorage.getItem("cueloop-probe");
+        localStorage.setItem("cueloop-probe", "x");
+        set("h-storage", "storage-from-earlier-session", before ? "PERSISTED" : "none");
+      } catch (e) {
+        set("h-storage", "storage-from-earlier-session", "none");
+      }
+      set("h-origin", "origin", location.origin);
+      setTimeout(() => {
+        location.href = "https://example.com/";
+      }, 300);
+      setTimeout(() => set("h-nav", "navigation", "stayed"), 2500);
+    </script>
+  </body>
+</html>

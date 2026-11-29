@@ -2,6 +2,7 @@
   "layers": {
     "@cueloop/schema": [],
     "@cueloop/sync": [],
+    "@cueloop/browser": [],
     "@cueloop/extension-api": [
       "@cueloop/schema"
     ],
@@ -19,7 +20,8 @@
       "@cueloop/daemon",
       "@cueloop/extension-api",
       "@cueloop/integration-obsidian",
-      "@cueloop/sync"
+      "@cueloop/sync",
+      "@cueloop/browser"
     ],
     "cueloop": [
       "@cueloop/schema",
