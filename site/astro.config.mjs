@@ -1,5 +1,4 @@
 // @ts-check
-import { defineConfig } from "astro/config";
 import mdx from "@astrojs/mdx";
 import react from "@astrojs/react";
 import { satteri } from "@astrojs/markdown-satteri";
@@ -8,7 +7,8 @@ import { satteri } from "@astrojs/markdown-satteri";
 // islands for the interactive chrome (collapsible docs sidebar, copy-command,
 // theme toggle) via React Aria; everything else is static Astro. See
 // site/README.md for the deploy plan.
-export default defineConfig({
+/** @satisfies {import("astro").AstroUserConfig} */
+const config = {
   site: "https://www.cueloop.dev",
   integrations: [react(), mdx()],
   // Keep the previous HTML-aware compression so a single space between inline
@@ -27,4 +27,6 @@ export default defineConfig({
       defaultColor: false,
     },
   },
-});
+};
+
+export default config;

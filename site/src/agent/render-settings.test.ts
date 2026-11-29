@@ -34,12 +34,9 @@ describe("site render settings", () => {
   });
 
   test("the configured markdown processor leaves punctuation literal", async () => {
-    const processor = config.markdown?.processor;
-
-    expect(processor).toBeDefined();
     expect(config.compressHTML).toBe(true);
 
-    const renderer = await processor!.createRenderer(config.markdown ?? {});
+    const renderer = await config.markdown.processor.createRenderer(config.markdown);
     const rendered = await renderer.render(
       'Flags stay written as --force and ---, and "quotes" stay straight.',
     );
