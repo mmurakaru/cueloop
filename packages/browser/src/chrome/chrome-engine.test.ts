@@ -326,7 +326,7 @@ describe.skipIf(!chromeExecutable)("installed Chrome adapter", () => {
     // Arrange - focus starts on the select; the heading mirrors its value and the focused element
     const session = await open(`
       <style>body{margin:0}</style>
-      <select id="plan" autofocus><option>solo</option><option>team</option><option disabled>legacy</option><option>org</option></select>
+      <select id="plan" autofocus><option>solo</option><option>team</option><option disabled>legacy</option><optgroup label="retired" disabled><option>starter</option></optgroup><option>org</option></select>
       <input id="agree" type="checkbox">
       <h2 id="report" style="margin:0;height:40px">none</h2>
       <script>
@@ -344,8 +344,7 @@ describe.skipIf(!chromeExecutable)("installed Chrome adapter", () => {
     const report = { x: 30, y: 45 };
 
     try {
-      // Act - ArrowDown twice skips the disabled option, Enter must not open a picker that keeps focus
-      await press("ArrowDown");
+      // Act - the second ArrowDown skips the disabled option and the disabled group, Enter must not open a picker that keeps focus
       await press("ArrowDown");
       await press("ArrowDown");
       await press("Enter");

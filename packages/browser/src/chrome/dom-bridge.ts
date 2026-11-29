@@ -192,7 +192,11 @@ export function selectKeyScript(key: string, phase: "down" | "up"): boolean {
 
   if (!select.dispatchEvent(keyEvent) || phase === "up") return true;
 
-  const enabledOptions = [...select.options].filter((option) => !option.disabled);
+  const enabledOptions = [...select.options].filter(
+    (option) =>
+      !option.disabled &&
+      !(option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled),
+  );
   const currentIndex = enabledOptions.findIndex((option) => option.selected);
   const nextOption =
     key === "ArrowDown"
