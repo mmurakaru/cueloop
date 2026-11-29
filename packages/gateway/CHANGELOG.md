@@ -1,5 +1,14 @@
 # @cueloop/gateway
 
+## 0.1.0-alpha.120
+
+### Patch Changes
+
+- Updated dependencies [[`3e4353b`](https://github.com/mmurakaru/cueloop/commit/3e4353ba9c80add6112886c57b2939d4e7571570), [`0cf035f`](https://github.com/mmurakaru/cueloop/commit/0cf035f3cfac806fc70f635c3cdaf8bdf3ace175)]:
+  - @cueloop/client@0.1.0-alpha.120
+  - @cueloop/daemon@0.1.0-alpha.120
+  - @cueloop/schema@0.1.0-alpha.120
+
 ## 0.1.0-alpha.119
 
 ### Patch Changes
