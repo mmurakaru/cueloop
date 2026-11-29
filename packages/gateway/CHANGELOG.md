@@ -1,5 +1,15 @@
 # @cueloop/gateway
 
+## 0.1.0-alpha.121
+
+### Patch Changes
+
+- [#699](https://github.com/mmurakaru/cueloop/pull/699) [`ef4e6c2`](https://github.com/mmurakaru/cueloop/commit/ef4e6c2b47191c6d481c17e616fa46226a11cf10) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update OpenTUI to 0.9.9 and keep notification toasts visible above the review and its dialogs.
+- Updated dependencies [[`ef4e6c2`](https://github.com/mmurakaru/cueloop/commit/ef4e6c2b47191c6d481c17e616fa46226a11cf10)]:
+  - @cueloop/client@0.1.0-alpha.121
+  - @cueloop/daemon@0.1.0-alpha.121
+  - @cueloop/schema@0.1.0-alpha.121
+
 ## 0.1.0-alpha.120
 
 ### Patch Changes

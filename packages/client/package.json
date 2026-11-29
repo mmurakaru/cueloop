@@ -1,6 +1,6 @@
 {
   "name": "@cueloop/client",
-  "version": "0.1.0-alpha.120",
+  "version": "0.1.0-alpha.121",
   "description": "The cueloop review UI: projection renderer, keyboard grammar, review rail",
   "homepage": "https://github.com/mmurakaru/cueloop#readme",
   "bugs": {
@@ -28,12 +28,12 @@
     "access": "public"
   },
   "dependencies": {
-    "@cueloop/browser": "0.1.0-alpha.120",
-    "@cueloop/daemon": "0.1.0-alpha.120",
-    "@cueloop/extension-api": "0.1.0-alpha.120",
-    "@cueloop/integration-obsidian": "0.1.0-alpha.120",
-    "@cueloop/schema": "0.1.0-alpha.120",
-    "@cueloop/sync": "0.1.0-alpha.120",
+    "@cueloop/browser": "0.1.0-alpha.121",
+    "@cueloop/daemon": "0.1.0-alpha.121",
+    "@cueloop/extension-api": "0.1.0-alpha.121",
+    "@cueloop/integration-obsidian": "0.1.0-alpha.121",
+    "@cueloop/schema": "0.1.0-alpha.121",
+    "@cueloop/sync": "0.1.0-alpha.121",
     "@opentui/core": "^0.9.9",
     "@opentui/keymap": "0.9.9",
     "@opentui/react": "^0.9.9",
