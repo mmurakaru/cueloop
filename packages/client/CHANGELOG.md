@@ -1,5 +1,22 @@
 # @cueloop/client
 
+## 0.1.0-alpha.120
+
+### Minor Changes
+
+- [#698](https://github.com/mmurakaru/cueloop/pull/698) [`3e4353b`](https://github.com/mmurakaru/cueloop/commit/3e4353ba9c80add6112886c57b2939d4e7571570) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Add `@cueloop/browser`, engine-neutral browser sessions with two sandboxed adapters: WPE WebKit on Linux and installed Chrome. The experimental pixel prototype view now renders the Thread's HTML through it with the engine's sandbox on and no network, draws frames through OpenTUI's image renderable, and gains an interact mode: press `i` to send clicks, hover, scrolling and typing to the page, and `esc` to return to commenting. On Linux it uses WPE WebKit 2.54 or newer when installed and falls back to Chrome; macOS uses Chrome. `CUELOOP_BROWSER_ENGINE=chrome` or `=wpe` picks one.
+
+### Patch Changes
+
+- [#696](https://github.com/mmurakaru/cueloop/pull/696) [`0cf035f`](https://github.com/mmurakaru/cueloop/commit/0cf035f3cfac806fc70f635c3cdaf8bdf3ace175) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update effect, puppeteer-core, postgres and Zero dependencies.
+- Updated dependencies [[`3e4353b`](https://github.com/mmurakaru/cueloop/commit/3e4353ba9c80add6112886c57b2939d4e7571570), [`0cf035f`](https://github.com/mmurakaru/cueloop/commit/0cf035f3cfac806fc70f635c3cdaf8bdf3ace175)]:
+  - @cueloop/browser@0.1.0-alpha.120
+  - @cueloop/daemon@0.1.0-alpha.120
+  - @cueloop/sync@0.1.0-alpha.120
+  - @cueloop/extension-api@0.1.0-alpha.120
+  - @cueloop/integration-obsidian@0.1.0-alpha.120
+  - @cueloop/schema@0.1.0-alpha.120
+
 ## 0.1.0-alpha.119
 
 ### Patch Changes
