@@ -10,7 +10,7 @@ import { createTestSyncMutationProxy } from "./sync-mutation-proxy";
 const POSTGRES_IMAGE =
   "postgres@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42";
 const ZERO_IMAGE =
-  "rocicorp/zero@sha256:da55baa417adf670d07dd882ec90b9d9591f274a13347205cd2f71956433c057";
+  "rocicorp/zero@sha256:213d3bc4c667458c2ca6b65c963db4e484298dc25586f3cd93033bbdeaf32cb1";
 
 function testSyncApplicationProfile(application: "shared-record" | "thread" | undefined) {
   if (application === "thread")
