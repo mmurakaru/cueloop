@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { EnginePage } from "../types";
 import { findWpeRuntime, launchWpeEngine, WpeUnavailableError } from "./wpe-engine";
+import { wpeHelperCommand } from "./wpe-runtime";
 
 const runtime = findWpeRuntime();
 const VIEWPORT = { width: 640, height: 400, deviceScaleFactor: 1 };
@@ -225,4 +226,24 @@ test("a missing runtime reports the engine as unavailable", async () => {
   await expect(launchWpeEngine({ runtime: missing, closeTimeoutMs: 200 })).rejects.toBeInstanceOf(
     WpeUnavailableError,
   );
+});
+
+test("helper settings such as CUELOOP_WPE_PREWARM pass through the cleared environment", () => {
+  const previous = process.env.CUELOOP_WPE_PREWARM;
+
+  process.env.CUELOOP_WPE_PREWARM = "0";
+
+  try {
+    const command = wpeHelperCommand({
+      kind: "root",
+      root: "/nonexistent/cueloop-wpe-runtime",
+      bubblewrapPath: "/usr/bin/bwrap",
+    }).join(" ");
+
+    expect(command).toContain("--clearenv");
+    expect(command).toContain("--setenv CUELOOP_WPE_PREWARM 0");
+  } finally {
+    if (previous === undefined) delete process.env.CUELOOP_WPE_PREWARM;
+    else process.env.CUELOOP_WPE_PREWARM = previous;
+  }
 });

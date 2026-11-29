@@ -34,17 +34,20 @@ export class WpeUnavailableError extends Error {
 
 export const MINIMUM_WPE_WEBKIT_VERSION = "2.54";
 
+/**
+ * A system runtime's `helperPath` is where the helper built for the installed
+ * library lives, built on first launch when missing. A runtime root's `root`
+ * holds `rootfs/` (a Linux root with WPE WebKit 2.54+) and `bin/cueloop-wpe-helper`.
+ */
 export type WpeRuntime =
   | {
       kind: "system";
-      /** Where the helper built for the installed library lives; built on first launch when missing. */
       helperPath: string;
       webkitVersion: string;
       bubblewrapPath: string;
     }
   | {
       kind: "root";
-      /** Directory holding `rootfs/` (a Linux root with WPE WebKit 2.54+) and `bin/cueloop-wpe-helper`. */
       root: string;
       bubblewrapPath: string;
     };
@@ -259,6 +262,16 @@ function systemMounts(runtime: Extract<WpeRuntime, { kind: "system" }>): string[
   ];
 }
 
+/** Host settings the helper reads, passed through the cleared environment. */
+const HELPER_SETTINGS = [
+  "CUELOOP_WPE_PREWARM",
+  "CUELOOP_WPE_FEATURES",
+  "CUELOOP_WPE_TRACE",
+  "CUELOOP_WPE_PNG_FILTERS",
+  "CUELOOP_WPE_PNG_LEVEL",
+  "CUELOOP_WPE_CAPTURE_QUIET_MS",
+];
+
 /**
  * The bubblewrap command line that starts the helper: read-only system files,
  * fresh user, PID, IPC, UTS, cgroup and network namespaces, an empty home, and
@@ -327,6 +340,11 @@ export function wpeHelperCommand(
     "--setenv",
     "LP_NUM_THREADS",
     "1",
+    ...HELPER_SETTINGS.flatMap((name) => {
+      const value = process.env[name];
+
+      return value === undefined ? [] : ["--setenv", name, value];
+    }),
     ...(process.env.CUELOOP_WPE_EXTRA_ENV ?? "")
       .split(",")
       .filter(Boolean)
