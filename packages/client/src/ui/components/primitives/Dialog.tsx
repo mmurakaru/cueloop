@@ -16,6 +16,7 @@ export interface DialogProps {
   width: number;
   height: number;
   background?: string;
+  zIndex?: number;
   onDismiss?: () => void;
   theme?: Theme;
   children: React.ReactNode;
@@ -27,6 +28,7 @@ export function Dialog({
   width,
   height,
   background,
+  zIndex,
   onDismiss,
   theme,
   children,
@@ -40,6 +42,7 @@ export function Dialog({
       onMouseUp={onDismiss}
       style={{
         position: "absolute",
+        zIndex,
         left: 0,
         top: 0,
         width: "100%",
