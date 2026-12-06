@@ -47,9 +47,9 @@
     "@cueloop/daemon": "0.1.0-alpha.121",
     "@cueloop/schema": "0.1.0-alpha.121",
     "@cueloop/sync": "0.1.0-alpha.121",
-    "@earendil-works/chord": "1.5.2",
-    "@earendil-works/pi-ai": "1.5.2",
-    "@earendil-works/pi-durable": "1.5.2",
+    "@earendil-works/chord": "1.7.0",
+    "@earendil-works/pi-ai": "1.7.0",
+    "@earendil-works/pi-durable": "1.7.0",
     "valibot": "^1.5.0"
   },
   "engines": {

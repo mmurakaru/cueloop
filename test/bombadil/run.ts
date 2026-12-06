@@ -37,6 +37,7 @@ const durationSeconds = valibot.parse(
 const scenarios = values.scenario
   ? [valibot.parse(valibot.picklist(BOMBADIL_SCENARIOS), values.scenario)]
   : [...BOMBADIL_SCENARIOS];
+const bombadilExecutable = [process.execPath, resolve("node_modules/.bin/bombadil")];
 const output = resolve(
   values.output ?? join("tmp", "bombadil", new Date().toISOString().replaceAll(/[:.]/g, "-")),
 );
@@ -56,6 +57,8 @@ async function runScenario(scenario: BombadilScenario) {
   const specification = resolve(
     `test/bombadil/${scenario === "draft" ? "draft" : "navigation"}.bombadil.ts`,
   );
+  const initialSize = { columns: 120, rows: 32 };
+  const tracePath = join(directory, "trace.bmbd");
   const commandArguments = [
     "terminal",
     "test",
@@ -64,15 +67,15 @@ async function runScenario(scenario: BombadilScenario) {
     "--time-limit",
     `${durationSeconds}s`,
     "--columns",
-    "120",
+    String(initialSize.columns),
     "--rows",
-    "32",
+    String(initialSize.rows),
     "--quiescence-timeout-ms",
     "50",
     "--scrollback-lines-max",
     "0",
     "--output-path",
-    join(directory, "trace"),
+    tracePath,
     "--exit-on-violation",
   ];
 
@@ -80,7 +83,7 @@ async function runScenario(scenario: BombadilScenario) {
     let reproduction = resolve(values.reproduce);
 
     if (reproduction.endsWith(".gz")) {
-      const expanded = join(directory, "reproduce.jsonl");
+      const expanded = join(directory, "reproduce.bmbd");
 
       await pipeline(createReadStream(reproduction), createGunzip(), createWriteStream(expanded));
       reproduction = expanded;
@@ -90,13 +93,7 @@ async function runScenario(scenario: BombadilScenario) {
   }
 
   const fixture = await createTestBombadilReview(scenario);
-  const command = [
-    process.execPath,
-    resolve("node_modules/.bin/bombadil"),
-    ...commandArguments,
-    "--",
-    ...fixture.command,
-  ];
+  const command = [...bombadilExecutable, ...commandArguments, "--", ...fixture.command];
   let readySignalObserved = false;
   let dataUnchanged = false;
   let bombadilExitCode: number | null = null;
@@ -132,8 +129,9 @@ async function runScenario(scenario: BombadilScenario) {
     fixture.close();
   }
 
-  const tracePath = join(directory, "trace", "trace.jsonl");
-  const trace = existsSync(tracePath) ? await summarizeBombadilTrace(tracePath) : null;
+  const trace = existsSync(tracePath)
+    ? await summarizeBombadilTrace(bombadilExecutable, tracePath, initialSize)
+    : null;
   const compressed = trace ? await compressBombadilTrace(tracePath) : null;
   const expectedViolation = scenario === "negative-control" ? "noReplacementChars" : null;
   const propertiesPassed = bombadilPropertiesPassed(trace, scenario, bombadilExitCode);
@@ -157,11 +155,7 @@ async function runScenario(scenario: BombadilScenario) {
   return report;
 }
 
-const versionCheck = Bun.spawnSync([
-  process.execPath,
-  resolve("node_modules/.bin/bombadil"),
-  "--version",
-]);
+const versionCheck = Bun.spawnSync([...bombadilExecutable, "--version"]);
 
 if (versionCheck.exitCode !== 0) throw new Error("Bombadil executable is unavailable");
 
@@ -197,7 +191,7 @@ const markdown = [
   "## Reproduction",
   "",
   "```sh",
-  `bun run test:bombadil --scenario plan --reproduce ${join(output, "plan", "trace", "trace.jsonl.gz")}`,
+  `bun run test:bombadil --scenario plan --reproduce ${join(output, "plan", "trace.bmbd.gz")}`,
   "```",
   "",
   "Reproduction is best-effort; timing can cause action-tree divergence. Reports include compressed trace SHA-256 hashes.",
