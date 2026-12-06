@@ -39,7 +39,7 @@
     "@opentui/react": "^0.9.9",
     "@opentui/ssh": "0.9.9",
     "@pierre/diffs": "^1.6.4",
-    "@tanstack/virtual-core": "^3.19.11",
+    "@tanstack/virtual-core": "^3.19.17",
     "diff": "^9",
     "react": "^19.3.1",
     "valibot": "^1.5.0",
