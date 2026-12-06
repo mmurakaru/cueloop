@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { rm } from "node:fs/promises";
 import { createInterface } from "node:readline";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
 import * as valibot from "valibot";
@@ -27,19 +28,17 @@ const TraceEntrySchema = valibot.object({
       valibot.object({ ScrollDown: valibot.object({}) }),
     ]),
   ),
-  snapshots: valibot.array(
-    valibot.object({
-      name: valibot.optional(valibot.nullable(valibot.string())),
-      value: valibot.unknown(),
-    }),
-  ),
   violations: valibot.array(valibot.object({ name: valibot.string() })),
 });
-const ScreenSnapshotSchema = valibot.object({
-  text: valibot.string(),
-  rows: valibot.number(),
-  columns: valibot.number(),
+const TraceStateSchema = valibot.object({
+  metadata: TraceEntrySchema,
+  screen: valibot.nullable(valibot.string()),
 });
+
+interface TerminalSize {
+  columns: number;
+  rows: number;
+}
 
 export interface BombadilTraceSummary {
   states: number;
@@ -78,7 +77,12 @@ export function bombadilPropertiesPassed(
   );
 }
 
-export async function summarizeBombadilTrace(path: string) {
+/** Reads the terminal states exported by Bombadil's binary trace reader. */
+export async function summarizeBombadilTrace(
+  bombadilExecutable: readonly string[],
+  path: string,
+  initialSize: TerminalSize,
+) {
   const summary: BombadilTraceSummary = {
     states: 0,
     actions: 0,
@@ -92,28 +96,30 @@ export async function summarizeBombadilTrace(path: string) {
   };
   const sizes = new Set<string>();
   const violations = new Set<string>();
-  const input = createReadStream(path);
+  const traceReader = Bun.spawn([...bombadilExecutable, "trace", path, "--json", "--screen"], {
+    stdout: "pipe",
+    stderr: "inherit",
+  });
+  const input = Readable.from(traceReader.stdout.values());
   const lines = createInterface({ input, crlfDelay: Infinity });
+  let size = initialSize;
 
   try {
     for await (const line of lines) {
-      const entry = valibot.parse(TraceEntrySchema, JSON.parse(line));
+      const { metadata, screen } = valibot.parse(TraceStateSchema, JSON.parse(line));
+      const { action, violations: stateViolations } = metadata;
 
       summary.states += 1;
 
-      for (const violation of entry.violations) violations.add(violation.name);
+      for (const violation of stateViolations) violations.add(violation.name);
 
-      for (const snapshot of entry.snapshots) {
-        if (snapshot.name !== "reviewScreen") continue;
+      if (action && "Resize" in action) size = action.Resize.size;
 
-        const screen = valibot.parse(ScreenSnapshotSchema, snapshot.value);
+      if (screen !== null) {
+        sizes.add(`${size.columns}x${size.rows}`);
 
-        sizes.add(`${screen.columns}x${screen.rows}`);
-
-        if (screen.text.includes(BOMBADIL_READY_TITLE)) summary.readyStates += 1;
+        if (screen.includes(BOMBADIL_READY_TITLE)) summary.readyStates += 1;
       }
-
-      const action = entry.action;
 
       if (!action) continue;
 
@@ -135,6 +141,8 @@ export async function summarizeBombadilTrace(path: string) {
     lines.close();
     input.destroy();
   }
+
+  if ((await traceReader.exited) !== 0) throw new Error("Bombadil trace export failed: " + path);
 
   summary.sizes = [...sizes].toSorted();
   summary.violations = [...violations].toSorted();

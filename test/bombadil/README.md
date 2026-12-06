@@ -47,7 +47,7 @@ Actions wait for a fixture revision published after the real ready-file signal.
 ## Evidence
 
 The runner prints its report directory.
-Each campaign saves `report.json`, `bombadil.log`, and `trace/trace.jsonl.gz`.
+Each campaign saves `report.json`, `bombadil.log`, and `trace.bmbd.gz`.
 The suite saves `summary.json` and `summary.md`, with observed states, actions, terminal sizes, and persisted-data checks.
 Reports include the compressed trace's SHA-256 hash.
 Existing nonempty output directories are preserved.
@@ -60,7 +60,7 @@ The workflow runs on pull requests that change the application or test setup and
 Replay a recorded trace against a fresh instance of the same fixture:
 
 ```sh
-bun run test:bombadil --scenario plan --reproduce tmp/bombadil-plan/plan/trace/trace.jsonl.gz
+bun run test:bombadil --scenario plan --reproduce tmp/bombadil-plan/plan/trace.bmbd.gz
 ```
 
 > [!NOTE]
@@ -68,4 +68,4 @@ bun run test:bombadil --scenario plan --reproduce tmp/bombadil-plan/plan/trace/t
 > Different timing can change which actions are available and produce a divergence error.
 > Keep the original specification, tool versions, report, and trace when investigating a violation.
 
-The [upstream terminal driver](https://github.com/antithesishq/bombadil/tree/v0.7.10/lib/bombadil-terminal) defines the rendered-state and action contracts.
+The [upstream terminal driver](https://github.com/antithesishq/bombadil/tree/v0.8.0/lib/bombadil-terminal) defines the rendered-state and action contracts.
