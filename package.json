@@ -48,7 +48,7 @@
     "@cueloop/schema": "workspace:*",
     "@cueloop/sync": "workspace:*",
     "@opentelemetry/api": "1.10.0",
-    "@opentelemetry/context-async-hooks": "3.1.1",
+    "@opentelemetry/context-async-hooks": "3.1.2",
     "@opentelemetry/core": "3.1.1",
     "@opentelemetry/exporter-logs-otlp-http": "0.301.2",
     "@opentelemetry/exporter-metrics-otlp-http": "0.301.2",
