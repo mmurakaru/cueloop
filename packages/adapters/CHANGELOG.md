@@ -1,5 +1,15 @@
 # @cueloop/adapters
 
+## 0.1.0-alpha.122
+
+### Patch Changes
+
+- [#729](https://github.com/mmurakaru/cueloop/pull/729) [`b0be001`](https://github.com/mmurakaru/cueloop/commit/b0be0014bfa2f04b052d791780ffef28570752ed) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update Chord, pi, Puppeteer, OpenTUI, virtual-core, Pierre Diffs, and Effect dependencies.
+- Updated dependencies [[`b0be001`](https://github.com/mmurakaru/cueloop/commit/b0be0014bfa2f04b052d791780ffef28570752ed)]:
+  - @cueloop/daemon@0.1.0-alpha.122
+  - @cueloop/schema@0.1.0-alpha.122
+  - @cueloop/sync@0.1.0-alpha.122
+
 ## 0.1.0-alpha.121
 
 ### Patch Changes

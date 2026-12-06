@@ -1,5 +1,11 @@
 # @cueloop/browser
 
+## 0.1.0-alpha.122
+
+### Patch Changes
+
+- [#729](https://github.com/mmurakaru/cueloop/pull/729) [`b0be001`](https://github.com/mmurakaru/cueloop/commit/b0be0014bfa2f04b052d791780ffef28570752ed) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update Chord, pi, Puppeteer, OpenTUI, virtual-core, Pierre Diffs, and Effect dependencies.
+
 ## 0.1.0-alpha.121
 
 No changes in this release.
