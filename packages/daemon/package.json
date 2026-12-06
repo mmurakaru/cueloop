@@ -1,6 +1,6 @@
 {
   "name": "@cueloop/daemon",
-  "version": "0.1.0-alpha.121",
+  "version": "0.1.0-alpha.122",
   "description": "The cueloop session daemon and its client: socket protocol, atomic store, resumable waits",
   "homepage": "https://github.com/mmurakaru/cueloop#readme",
   "bugs": {
@@ -55,9 +55,9 @@
     "access": "public"
   },
   "dependencies": {
-    "@cueloop/extension-api": "0.1.0-alpha.121",
-    "@cueloop/schema": "0.1.0-alpha.121",
-    "@cueloop/sync": "0.1.0-alpha.121",
+    "@cueloop/extension-api": "0.1.0-alpha.122",
+    "@cueloop/schema": "0.1.0-alpha.122",
+    "@cueloop/sync": "0.1.0-alpha.122",
     "@pierre/diffs": "^1.7.2",
     "@rocicorp/zero": "1.12.0",
     "effect": "^4.1.7",
