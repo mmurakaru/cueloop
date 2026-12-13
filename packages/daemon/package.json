@@ -58,7 +58,7 @@
     "@cueloop/extension-api": "0.1.0-alpha.122",
     "@cueloop/schema": "0.1.0-alpha.122",
     "@cueloop/sync": "0.1.0-alpha.122",
-    "@pierre/diffs": "^1.7.2",
+    "@pierre/diffs": "^1.7.3",
     "@rocicorp/zero": "1.12.0",
     "effect": "^4.1.7",
     "smol-toml": "^1.9.1",
