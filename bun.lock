@@ -31,7 +31,7 @@
         "@types/node": "26.6.12",
         "@types/react": "^19.3.3",
         "cueloop": "workspace:*",
-        "effect": "^4.1.7",
+        "effect": "^4.2.1",
         "oxfmt": "^0.80.0",
         "oxlint": "1.97.0",
         "playwright": "1.65.2",
@@ -117,7 +117,7 @@
         "@cueloop/sync": "0.1.0-alpha.122",
         "@pierre/diffs": "^1.7.3",
         "@rocicorp/zero": "1.12.0",
-        "effect": "^4.1.7",
+        "effect": "^4.2.1",
         "smol-toml": "^1.9.1",
         "valibot": "^1.5.0",
       },
@@ -1029,7 +1029,7 @@
 
     "ecdsa-sig-formatter": ["ecdsa-sig-formatter@1.0.11", "", { "dependencies": { "safe-buffer": "^5.0.1" } }, "sha512-nagl3RYrbNv6kQkeJIpt6NJZy8twLB/2vtz6yN9Z4vRKHN4/QZJIEbqohALSgwKdnksuY3k5Addp5lg8sVoVcQ=="],
 
-    "effect": ["effect@4.1.7", "", {}, "sha512-8QUe2XO3auHF5r7+bfIDWxyXlLA0sso4Sia1QYP+vrYA7qb3sq1u2eJmhyXGmKc8yZ+TY2SNxPozeMdyKmWing=="],
+    "effect": ["effect@4.2.1", "", {}, "sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw=="],
 
     "emoji-regex": ["emoji-regex@10.6.0", "", {}, "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A=="],
 
