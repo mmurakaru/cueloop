@@ -67,7 +67,7 @@
     "@types/react": "^19.3.3",
     "cueloop": "workspace:*",
     "effect": "^4.2.1",
-    "oxfmt": "^0.80.0",
+    "oxfmt": "^0.82.0",
     "oxlint": "1.97.0",
     "playwright": "1.65.2",
     "postgres": "4.2.0",
