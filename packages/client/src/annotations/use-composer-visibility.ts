@@ -60,11 +60,14 @@ export function useComposerVisibility(
     const top = scrollbox.viewport.y;
     const bottom = top + scrollbox.viewport.height - 1;
 
-    if (composerBounds.bottom > bottom) scrollbox.scrollBy(composerBounds.bottom - bottom);
-    else if (
-      composerBounds.top < top &&
-      composerBounds.bottom - composerBounds.top < scrollbox.viewport.height
-    )
-      scrollbox.scrollBy(composerBounds.top - top);
-  }, [surface.compose, surface.composerRef, composerBounds, scrollRef]);
+    const editor = surface.composerEditorRef.current;
+    const oversized = editor && height > scrollbox.viewport.height;
+    const revealTop = oversized
+      ? composerBounds.top + editor.visualCursor.visualRow
+      : composerBounds.top;
+    const revealBottom = oversized ? revealTop : composerBounds.bottom;
+
+    if (revealBottom > bottom) scrollbox.scrollBy(revealBottom - bottom);
+    else if (revealTop < top) scrollbox.scrollBy(revealTop - top);
+  }, [surface.compose, surface.composerRef, surface.composerEditorRef, composerBounds, scrollRef]);
 }

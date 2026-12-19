@@ -514,6 +514,32 @@ describe("marking across rows", () => {
     expect(highlightedText().length).toBeGreaterThan("daemon".length);
   });
 
+  test("a line break inside a tall comment preserves the visible edit position", async () => {
+    setup.renderer.destroy();
+    await mount([], 10);
+    await typeText(setup, "Draft");
+    const lines = Array.from({ length: 14 }, (_, index) => `Note ${index + 10}`);
+
+    await setup.mockInput.pasteBracketedText(`\n${lines.join("\n")}`);
+    await settle(setup);
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("Note 23");
+
+    for (let step = 0; step < 6; step++) {
+      await setup.mockMouse.scroll(20, 5, "up");
+      await settle(setup);
+    }
+    const { column, row } = locate("Note 13");
+
+    await setup.mockMouse.click(column + 7, row);
+    await settle(setup);
+    setup.mockInput.pressKey("RETURN");
+    await settle(setup);
+    await typeText(setup, "Details");
+    expect(locate("Note 13").row).toBe(row);
+    expect(locate("Details").row).toBe(row + 1);
+  });
+
   test("opening a comment on the document's last line reveals its composer", async () => {
     setup.renderer.destroy();
     await mount([], 10);

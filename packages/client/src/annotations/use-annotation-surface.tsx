@@ -18,6 +18,7 @@ import type {
   KeyEvent,
   MouseEvent as TerminalMouseEvent,
   TextRenderable,
+  TextareaRenderable,
 } from "@opentui/core";
 import { flushSync } from "@opentui/react";
 import { useSharedKeyboard } from "../keyboard/use-shared-keyboard";
@@ -140,6 +141,7 @@ export interface AnnotationSurface {
   head: TextPosition;
   compose: ComposeState | null;
   composerRef: React.RefObject<BoxRenderable | null>;
+  composerEditorRef: React.RefObject<TextareaRenderable | null>;
   composerPaletteRef: React.RefObject<BoxRenderable | null>;
   navMode: boolean;
   focusedDiscussion: string | null;
@@ -321,6 +323,7 @@ export function useAnnotationSurface(options: AnnotationSurfaceOptions): Annotat
   const [slashIndex, setSlashIndex] = useState(0);
   const composerReady = useRef(false);
   const composerRef = useRef<BoxRenderable | null>(null);
+  const composerEditorRef = useRef<TextareaRenderable | null>(null);
   const composerPaletteRef = useRef<BoxRenderable | null>(null);
   const readComposerText = useRef<(() => string) | null>(null);
   const composeRef = useRef<ComposeState | null>(null);
@@ -1019,6 +1022,7 @@ export function useAnnotationSurface(options: AnnotationSurfaceOptions): Annotat
     <Composer
       key={compose.seed}
       containerRef={composerRef}
+      editorRef={composerEditorRef}
       seed={compose.seed}
       glyph={compose.kind === "prompt" ? null : "●"}
       tokens={tokens}
@@ -1355,6 +1359,7 @@ export function useAnnotationSurface(options: AnnotationSurfaceOptions): Annotat
     head,
     compose,
     composerRef,
+    composerEditorRef,
     composerPaletteRef,
     navMode,
     focusedDiscussion,
