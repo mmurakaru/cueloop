@@ -9,6 +9,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DaemonCore } from "./api";
+import { ThreadStore } from "./store";
 import { workingTreeDiff } from "./working-tree";
 import { resolveWorkspace } from "./thread-review";
 import type { Artifact } from "@cueloop/schema";
@@ -32,7 +33,6 @@ beforeEach(() => {
   writeFileSync(join(repo, "a.ts"), "export const a = 1;\n");
   git(["add", "."], repo);
   git(["commit", "-qm", "init"], repo);
-  core = new DaemonCore(home);
 });
 
 afterEach(() => {
@@ -51,6 +51,11 @@ async function openDiffSession() {
 }
 
 describe("session.refreshDiff", () => {
+  beforeEach(() => {
+    // An explicit store prevents the file watcher from superseding a slow manual refresh.
+    core = new DaemonCore(home, new ThreadStore(home));
+  });
+
   test("a JJ rewrite with the same patch records its new commit identity", async () => {
     const init = Bun.spawnSync(["jj", "git", "init", "--colocate", repo], {
       cwd: repo,
@@ -252,6 +257,10 @@ describe("session.refreshDiff", () => {
 });
 
 describe("PR review sessions", () => {
+  beforeEach(() => {
+    core = new DaemonCore(home);
+  });
+
   test("refresh re-pulls the PR diff via gh and never clobbers it with the working tree", async () => {
     // Given a stub gh that reports a PR diff distinct from the local working tree
     const ghStub = join(repo, "gh-stub.sh");
@@ -333,6 +342,10 @@ esac
 });
 
 describe("the fs watcher drives hot-reload", () => {
+  beforeEach(() => {
+    core = new DaemonCore(home);
+  });
+
   test("a JJ workbench refreshes in place after the working copy changes", async () => {
     git(["status"], repo);
     const init = Bun.spawnSync(["jj", "git", "init", "--colocate", repo], {
