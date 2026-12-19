@@ -59,6 +59,7 @@ export function Composer({
   agentEnabled = false,
   focusRequest,
   containerRef,
+  editorRef: suppliedEditorRef,
 }: {
   seed: string;
   glyph: string | null;
@@ -70,9 +71,11 @@ export function Composer({
   agentEnabled?: boolean;
   focusRequest?: number;
   containerRef?: React.RefObject<BoxRenderable | null>;
+  editorRef?: React.RefObject<TextareaRenderable | null>;
 }): React.ReactNode {
   const renderer = useRenderer();
-  const editorRef = useRef<TextareaRenderable | null>(null);
+  const localEditorRef = useRef<TextareaRenderable | null>(null);
+  const editorRef = suppliedEditorRef ?? localEditorRef;
   const pastedImageCount = useRef(0);
   const [rows, setRows] = useState(1);
   // action and skill names whose "/name" references paint in the accent color
@@ -114,7 +117,7 @@ export function Composer({
   }, []);
   useLayoutEffect(() => {
     editorRef.current?.focus();
-  }, [focusRequest]);
+  }, [focusRequest, editorRef]);
 
   return (
     <box ref={containerRef} style={{ flexDirection: "row" }}>
