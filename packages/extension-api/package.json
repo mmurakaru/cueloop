@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@cueloop/schema": "0.1.0-alpha.122",
-    "valibot": "^1.5.0"
+    "valibot": "^1.6.0"
   },
   "peerDependencies": {
     "@opentui/react": "^0.9.9",

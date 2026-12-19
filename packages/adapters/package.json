@@ -47,10 +47,10 @@
     "@cueloop/daemon": "0.1.0-alpha.122",
     "@cueloop/schema": "0.1.0-alpha.122",
     "@cueloop/sync": "0.1.0-alpha.122",
-    "@earendil-works/chord": "1.7.0",
-    "@earendil-works/pi-ai": "1.7.0",
-    "@earendil-works/pi-durable": "1.7.0",
-    "valibot": "^1.5.0"
+    "@earendil-works/chord": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-durable": "1.8.0",
+    "valibot": "^1.6.0"
   },
   "engines": {
     "bun": ">=1.3.0",

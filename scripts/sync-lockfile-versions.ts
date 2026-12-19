@@ -32,6 +32,7 @@ type Manifest = { name: string; version?: string } & Partial<
 const manifests = new Map<string, Manifest>();
 
 for (const pattern of ["packages/*/package.json", "packages/integrations/*/package.json"])
+  // eslint-disable-next-line no-await-in-loop -- a handful of manifests, read in order
   for await (const path of new Bun.Glob(pattern).scan("."))
     manifests.set(path.slice(0, -"/package.json".length), await Bun.file(path).json());
 
