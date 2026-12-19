@@ -91,6 +91,18 @@ describe("anchor cascade", () => {
     expect(resolved.start).toBe(second);
   });
 
+  test("a duplicate at the saved position loses to the original context", () => {
+    const anchor = makeAnchor(blocksOf("keep this value"), 0, 5, 9);
+    const revised = blocksOf("drop this field\n\nkeep this value");
+
+    expect(resolveAnchor(anchor, revised)).toMatchObject({
+      blockIndex: 1,
+      start: 5,
+      end: 9,
+      strategy: "exact",
+    });
+  });
+
   test("position hint breaks ties when context also repeats", () => {
     // Arrange
     const repeatedWords = "word word word";

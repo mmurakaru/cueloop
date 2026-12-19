@@ -139,3 +139,19 @@ The 20-pair unchanged-source control measured median ratio interval
 exceeds this observed noise. Decision: revert the product change. Keep its
 regression test and register the existing file-scroll benchmark for later work.
 The p95 gain is evidence for further investigation, not a shipped gain.
+
+## Comment placement in a large file
+
+Baseline `aa508d58`, Bun 1.4.2, macOS arm64.
+The saved position is the unique highest-scoring exact match when the quote and both context selectors agree.
+Checking it first can avoid a full file search per comment.
+
+The declared metric is `annotation_marks_ms` in `annotation-marks.ts`.
+It measures ten calls to `marksByRows` for 50 unchanged comments on 18,000 lines, including row conversion and mark construction.
+The benchmark checks placement before timing.
+It excludes terminal rendering and does not measure moved or edited quotes.
+
+The unchanged-source control (10 pairs) gave a candidate/baseline ratio interval of 0.9793-1.0216.
+Across 20 alternating pairs, median batch time fell from 103.89 ms to 4.15 ms (25.0x, paired 95 percent bootstrap ratio interval 0.0386-0.0405).
+Keep the change for unchanged single-block quotes.
+Local raw pairs are in `benchmarks/results/annotation-control.json` and `benchmarks/results/annotation-final.json`.
