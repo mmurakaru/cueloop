@@ -1,5 +1,12 @@
 # @cueloop/pi
 
+## 0.1.0-alpha.123
+
+### Patch Changes
+
+- Updated dependencies [[`5186f8e`](https://github.com/mmurakaru/cueloop/commit/5186f8e46011e7471f0ed9dd37f808bf33da0fe4)]:
+  - @cueloop/adapters@0.1.0-alpha.123
+
 ## 0.1.0-alpha.122
 
 ### Patch Changes

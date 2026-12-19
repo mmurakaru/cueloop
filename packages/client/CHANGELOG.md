@@ -1,5 +1,22 @@
 # @cueloop/client
 
+## 0.1.0-alpha.123
+
+### Patch Changes
+
+- [#752](https://github.com/mmurakaru/cueloop/pull/752) [`5186f8e`](https://github.com/mmurakaru/cueloop/commit/5186f8e46011e7471f0ed9dd37f808bf33da0fe4) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update effect, Valibot, the Valibot JSON Schema converter, postgres and @pierre/diffs.
+  Update OpenTUI, TanStack Virtual, Chord, pi AI and pi durable.
+
+- [#755](https://github.com/mmurakaru/cueloop/pull/755) [`ea84491`](https://github.com/mmurakaru/cueloop/commit/ea844916cde3ec2951039172be7d82580587ffc7) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Keep the selected text in place while you type a comment.
+  Scroll only as far as necessary to show the input when it reaches the edge of the thread.
+- Updated dependencies [[`5186f8e`](https://github.com/mmurakaru/cueloop/commit/5186f8e46011e7471f0ed9dd37f808bf33da0fe4), [`dacafe0`](https://github.com/mmurakaru/cueloop/commit/dacafe0d0e706b64e0d0bd75a44be1201e47fe6d)]:
+  - @cueloop/browser@0.1.0-alpha.123
+  - @cueloop/daemon@0.1.0-alpha.123
+  - @cueloop/extension-api@0.1.0-alpha.123
+  - @cueloop/integration-obsidian@0.1.0-alpha.123
+  - @cueloop/sync@0.1.0-alpha.123
+  - @cueloop/schema@0.1.0-alpha.123
+
 ## 0.1.0-alpha.122
 
 ### Patch Changes
