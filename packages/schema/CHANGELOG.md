@@ -1,5 +1,11 @@
 # @cueloop/schema
 
+## 0.1.0-alpha.123
+
+### Patch Changes
+
+- [#754](https://github.com/mmurakaru/cueloop/pull/754) [`dacafe0`](https://github.com/mmurakaru/cueloop/commit/dacafe0d0e706b64e0d0bd75a44be1201e47fe6d) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Resolve comments faster in large reviews when the quote and its surrounding text match at the saved position.
+
 ## 0.1.0-alpha.122
 
 No changes in this release.
