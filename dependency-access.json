@@ -1,5 +1,10 @@
 [
   {
+    "from": "benchmarks/annotation-marks.ts",
+    "to": "packages/client/src/diff/view-diff.ts",
+    "reason": "Measure comment placement on file rows without loading the full TUI public entry point."
+  },
+  {
     "from": "benchmarks/artifact-parse.ts",
     "to": "packages/client/src/diff/view-diff.ts",
     "reason": "Measure this implementation directly without loading the full TUI public entry point."

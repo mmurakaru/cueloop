@@ -384,6 +384,20 @@ export function resolveAnchor(anchor: Anchor, blocks: Block[]): ResolvedAnchor |
 
   if (anchor.quote.includes(BLOCK_SEPARATOR)) return resolveSpanningAnchor(anchor, blocks);
 
+  const { blockIndex, start, quote } = anchor;
+
+  if (blockIndex !== undefined && start !== undefined && Number.isInteger(start) && start >= 0) {
+    const block = blocks[blockIndex];
+    const end = start + quote.length;
+
+    // Only the recorded position with both context selectors can score six.
+    if (
+      block?.text.startsWith(quote, start) &&
+      contextScore(anchor, blockIndex, block, start, end) === 6
+    )
+      return resolved({ blockIndex, start, end, score: 6 }, "exact");
+  }
+
   const exact = pickBest(findExactCandidates(anchor, blocks, anchor.quote));
 
   if (exact) return resolved(exact, "exact");
