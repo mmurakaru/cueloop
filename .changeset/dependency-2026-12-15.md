@@ -11,3 +11,4 @@
 ---
 
 Update effect, Valibot, the Valibot JSON Schema converter, postgres and @pierre/diffs.
+Update OpenTUI, TanStack Virtual, Chord, pi AI and pi durable.
