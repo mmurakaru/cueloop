@@ -34,6 +34,7 @@ import type { Theme } from "../../appearance/theme";
 import { BOLD, CUT, ITALIC, UNDERLINE } from "../../annotations/annotation-palette";
 import { wrapLines, type MarkRange, type VisualLine } from "../mark-runs";
 import { MarkdownGridBlock } from "./MarkdownGridBlock";
+import { useComposerVisibility } from "../../annotations/use-composer-visibility";
 import { useFrameMeasure } from "../../ui/use-frame-measure";
 import { scrollBoxDragViewport, useTerminalVirtualizer } from "../../ui/use-terminal-virtualizer";
 import {
@@ -306,9 +307,12 @@ export function ThreadView({
   });
 
   useEffect(() => {
-    virtual.scrollToIndex(surface.revealBlockIndex, surface.compose ? "end" : "auto");
+    if (!surface.compose || !surface.composerRef.current)
+      virtual.scrollToIndex(surface.revealBlockIndex, "auto");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [surface.revealBlockIndex, surface.compose]);
+
+  useComposerVisibility(surface, scrollRef);
 
   interface LineContext {
     blockIndex: number;
@@ -555,6 +559,7 @@ export function ThreadView({
         <scrollbox
           ref={scrollRef}
           style={{ flexGrow: 1 }}
+          focusable={false}
           focused={false}
           verticalScrollbarOptions={{ visible: false }}
         >

@@ -534,7 +534,18 @@ describe("marking across rows", () => {
     await settle(setup);
     await typeText(setup, "bottom comment");
 
-    expect(setup.captureCharFrame()).toContain("● bottom comment");
+    await settle(setup);
+    const firstRow = locate("● bottom comment").row;
+
+    await typeText(setup, " continued");
+    expect(locate("● bottom comment continued").row).toBe(firstRow);
+
+    setup.mockInput.pressKey("RETURN");
+    await settle(setup);
+    await typeText(setup, "next line");
+    await settle(setup);
+    expect(locate("next line").row).toBe(firstRow);
+    expect(locate("● bottom comment continued").row).toBe(firstRow - 1);
   });
 });
 
