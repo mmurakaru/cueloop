@@ -12,7 +12,11 @@
 
 A multiplayer agent toolkit.
 
-<video src="https://github.com/user-attachments/assets/a14b0f79-97c9-4828-b92d-8252d32a32c5" controls muted loop playsinline></video>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/cueloop-sdk-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/cueloop-sdk-light.png">
+  <img src=".github/assets/cueloop-sdk-light.png" alt="Cueloop SDK with Effect. Create a Thread, prompt an agent, and request a revision with anchored feedback." width="100%">
+</picture>
 
 ## The primitives
 
