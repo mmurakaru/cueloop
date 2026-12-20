@@ -7,6 +7,6 @@ const thread = await loop.threads.create({
   model: "gpt-6.3-astra",
 });
 
-await thread.cue("Implement passwordless authentication");
+await thread.prompt("Draft a sign-in plan titled 'Magic links'.");
 await thread.comment("Magic links", "Expire after 15 minutes");
-await thread.cue("Address the review comments");
+await thread.prompt("Revise the plan using my feedback.");

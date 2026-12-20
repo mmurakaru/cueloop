@@ -11,7 +11,7 @@ export function createAgent(
 ) {
   let target: "artifact" | "pending" | AgentMessage = "artifact";
 
-  async function cue(text: string, options: { timeoutMs?: number; signal?: AbortSignal } = {}) {
+  async function prompt(text: string, options: { timeoutMs?: number; signal?: AbortSignal } = {}) {
     const operationId = client.ids.operation(crypto.randomUUID());
     const accepted = await client.agents.prompt(
       { threadId, operationId, text },
@@ -56,7 +56,7 @@ export function createAgent(
     return client.agents.comment({ threadId, comment: feedback }, { signal });
   }
 
-  return { cue, comment };
+  return { prompt, comment };
 }
 
 export async function selectModel(

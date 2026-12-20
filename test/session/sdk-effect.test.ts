@@ -43,7 +43,8 @@ test.each(["effect", "promise"])(
             prompts.push(text);
             onEvent({
               kind: "message",
-              text: prompts.length === 1 ? "Magic links expire after an hour." : "Updated.",
+              text:
+                prompts.length === 1 ? "# Magic links\n\nLinks expire after an hour." : "Updated.",
             });
 
             return { outcome: "completed" };
@@ -70,10 +71,10 @@ test.each(["effect", "promise"])(
 
       expect(await child.exited, error).toBe(0);
       expect(selected).toEqual(["model", "test/gpt-6.3-astra"]);
-      expect(prompts[0]).toContain("Input: Implement passwordless authentication");
+      expect(prompts[0]).toContain("Input: Draft a sign-in plan titled 'Magic links'.");
       expect(prompts[1]).toContain("Quote: Magic links");
       expect(prompts[1]).toContain("Input: Expire after 15 minutes");
-      expect(prompts[2]).toContain("Input: Address the review comments");
+      expect(prompts[2]).toContain("Input: Revise the plan using my feedback.");
       expect(prompts).toHaveLength(3);
     } finally {
       server.stop();

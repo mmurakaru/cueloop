@@ -50,11 +50,11 @@ function reviewerService(loop: ReviewConnection) {
 }
 
 function ownerThread(thread: OwnerThread) {
-  function cue(text: string, options?: { timeoutMs?: number }) {
-    return request((signal) => thread.cue(text, { ...options, signal }));
+  function prompt(text: string, options?: { timeoutMs?: number }) {
+    return request((signal) => thread.prompt(text, { ...options, signal }));
   }
 
-  return { ...reviewThread(thread), cue };
+  return { ...reviewThread(thread), prompt };
 }
 
 function reviewThread(thread: ReviewThread | OwnerThread) {

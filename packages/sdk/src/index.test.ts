@@ -72,7 +72,7 @@ test("Effect reviewers can observe and annotate a Thread with review permissions
     const update = Promise.withResolvers<string>();
 
     expect("create" in reviewer.threads).toBe(false);
-    expect("cue" in peer).toBe(false);
+    expect("prompt" in peer).toBe(false);
 
     yield* peer.subscribe(
       (snapshot) => {

@@ -11,9 +11,9 @@ import { createCueloop } from "@cueloop/sdk";
 using loop = await createCueloop();
 const thread = await loop.threads.create({ title: "Authentication" });
 
-await thread.cue("Implement passwordless authentication");
+await thread.prompt("Draft a sign-in plan titled 'Magic links'.");
 await thread.comment("Magic links", "Expire after 15 minutes");
-await thread.cue("Address the review comments");
+await thread.prompt("Revise the plan using my feedback.");
 ```
 
 Enable `thread_agent = true` under `[experimental]` in `config.toml` and start the Cueloop CLI daemon before running agent examples.
@@ -27,16 +27,17 @@ The daemon saves the Thread before it selects a model.
 - `thread.subscribe(onValue, onError)` observes snapshots until you call the returned stop function or close the connection.
   Effect also releases the subscription when its scope ends.
 - `thread.annotate(anchor, body)` adds feedback to an explicit artifact anchor.
-- `thread.comment(quote, body)` targets the artifact until you cue an agent on that handle.
-  After a cue, it targets the completed agent reply.
+- `thread.comment(quote, body)` targets the artifact until you prompt an agent on that handle.
+  After a prompt, it saves feedback on the completed agent reply.
+  The next prompt sends that feedback to the agent.
   The quote must occur exactly once in a single Markdown block.
-- `thread.cue(text)` sends pending agent comments before the prompt and waits up to 30 seconds for completion.
-  Use `thread.cue(text, { timeoutMs: 120_000 })` for a longer wait.
+- `thread.prompt(text)` sends pending agent comments before the prompt and waits up to 30 seconds for completion.
+  Use `thread.prompt(text, { timeoutMs: 120_000 })` for a longer wait.
   A timeout leaves the agent running.
 
 ## Connect as a reviewer
 
-Only owners can create Threads or cue agents.
+Only owners can create Threads or prompt agents.
 See [the two-client review example](../../examples/sdk/run.ts) for a local collaborator.
 
 For Promises, pass `{ role: "collaborator", author: "Maya" }` to `createCueloop`.
