@@ -177,6 +177,15 @@
       "name": "@cueloop/schema",
       "version": "0.1.0-alpha.123",
     },
+    "packages/sdk": {
+      "name": "@cueloop/sdk",
+      "version": "0.1.0-alpha.123",
+      "dependencies": {
+        "@cueloop/daemon": "workspace:*",
+        "@cueloop/schema": "workspace:*",
+        "effect": "^4.2.1",
+      },
+    },
     "packages/sync": {
       "name": "@cueloop/sync",
       "version": "0.1.0-alpha.123",
@@ -300,6 +309,8 @@
     "@cueloop/pi": ["@cueloop/pi@workspace:packages/pi"],
 
     "@cueloop/schema": ["@cueloop/schema@workspace:packages/schema"],
+
+    "@cueloop/sdk": ["@cueloop/sdk@workspace:packages/sdk"],
 
     "@cueloop/sync": ["@cueloop/sync@workspace:packages/sync"],
 
