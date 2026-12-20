@@ -3,6 +3,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DaemonServer } from "@cueloop/daemon";
+import { connectOwnerSdk } from "@cueloop/daemon/sdk";
+import { createCueloop } from "@cueloop/sdk";
+import { createTestSdkHarness } from "../helpers/sdk-harness";
 import type { AgentHarnessAdapter } from "@cueloop/schema";
 
 test.each(["effect", "promise"])(
@@ -82,3 +85,51 @@ test.each(["effect", "promise"])(
     }
   },
 );
+
+test("a timed-out prompt accepts feedback on its eventual reply without resubmitting", async () => {
+  const home = mkdtempSync(join(tmpdir(), "cueloop-timeout-"));
+  const harness = createTestSdkHarness();
+  const server = new DaemonServer({
+    home,
+    idleExitMs: 0,
+    threadAgent: { enabled: true, adapter: harness.adapter },
+  });
+
+  server.start();
+  const observer = await connectOwnerSdk({ home });
+
+  try {
+    using loop = await createCueloop({ home });
+    const thread = await loop.threads.create({ type: "plan", content: "Answer" });
+
+    await expect(thread.prompt("Explain", { timeoutMs: 5 })).rejects.toMatchObject({
+      kind: "timeout",
+    });
+    await expect(thread.comment("Answer", "Too soon")).rejects.toThrow("completed agent reply");
+
+    const state = await observer.agents.get(thread.id);
+    const receipt = state.promptOperations?.[0];
+
+    if (!receipt) throw new Error("Missing prompt receipt");
+
+    harness.complete();
+    await observer.agents.wait({
+      threadId: thread.id,
+      operationId: observer.ids.operation(receipt.operationId),
+      submissionIds: receipt.result.map(observer.ids.submission),
+    });
+    await thread.comment("Answer", "Please clarify");
+
+    const updated = await observer.agents.get(thread.id);
+
+    expect(updated.submissions).toHaveLength(1);
+    expect(updated.comments).toMatchObject([
+      { body: "Please clarify", anchor: { quote: "Answer" } },
+    ]);
+    expect((await thread.get()).annotations).toHaveLength(0);
+  } finally {
+    observer.close();
+    server.stop();
+    rmSync(home, { recursive: true, force: true });
+  }
+});

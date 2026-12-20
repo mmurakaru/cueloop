@@ -34,6 +34,7 @@ The daemon saves the Thread before it selects a model.
 - `thread.prompt(text)` sends pending agent comments before the prompt and waits up to 30 seconds for completion.
   Use `thread.prompt(text, { timeoutMs: 120_000 })` for a longer wait.
   A timeout leaves the agent running.
+  When the reply is ready, use the same Thread handle to comment without sending the prompt again.
 
 ## Connect as a reviewer
 

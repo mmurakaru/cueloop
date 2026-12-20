@@ -1,6 +1,6 @@
 import { DaemonClientError } from "@cueloop/daemon/client";
-import type { OwnerDaemonSdk, SdkThreadId } from "@cueloop/daemon/sdk";
-import { newAnnotationId, type AgentMessage } from "@cueloop/schema";
+import type { AgentAcceptance, OwnerDaemonSdk, SdkThreadId } from "@cueloop/daemon/sdk";
+import { newAnnotationId } from "@cueloop/schema";
 import { anchorFor } from "./anchor";
 import type { ReviewThread } from "./review";
 
@@ -9,7 +9,7 @@ export function createAgent(
   threadId: SdkThreadId,
   commentOnArtifact: ReviewThread["comment"],
 ) {
-  let target: "artifact" | "pending" | AgentMessage = "artifact";
+  let latestPrompt: AgentAcceptance | undefined;
 
   async function prompt(text: string, options: { timeoutMs?: number; signal?: AbortSignal } = {}) {
     const operationId = client.ids.operation(crypto.randomUUID());
@@ -18,7 +18,7 @@ export function createAgent(
       { signal: options.signal },
     );
 
-    target = "pending";
+    latestPrompt = accepted;
 
     const completed = await client.agents.wait(accepted, options);
 
@@ -29,22 +29,25 @@ export function createAgent(
       throw new DaemonClientError(`agent_${completed.outcome}`, reason);
     }
 
-    const submissionId = accepted.submissionIds.at(-1);
-
-    const answer = completed.state.messages.findLast(
-      (message) =>
-        message.role === "agent" && message.complete && message.submissionId === submissionId,
-    );
-
-    if (answer) target = answer;
-
     return completed;
   }
 
   async function comment(quote: string, body: string, signal?: AbortSignal) {
-    if (target === "artifact") return commentOnArtifact(quote, body, signal);
+    const accepted = latestPrompt;
 
-    if (target === "pending")
+    if (!accepted) return commentOnArtifact(quote, body, signal);
+
+    const state = await client.agents.get(threadId, { signal });
+    const receipt = state.promptOperations?.find(
+      (entry) => entry.operationId === accepted.operationId,
+    );
+    const submissionId = accepted.submissionIds.at(-1);
+    const target = state.messages.findLast(
+      (message) =>
+        message.role === "agent" && message.complete && message.submissionId === submissionId,
+    );
+
+    if (receipt?.outcome !== "completed" || !target)
       throw new DaemonClientError(
         "invalid_params",
         "Wait for a completed agent reply before commenting.",
