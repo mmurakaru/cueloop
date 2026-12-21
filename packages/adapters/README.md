@@ -57,6 +57,8 @@ An acknowledged approval permits one unchanged plan pass through the controller.
 ## Run Thread agents
 
 Kundi runs new Thread conversations with the credentials, provider and tools configured on the owner machine.
+Deleting a Thread removes its Cueloop transcript.
+Kundi retains its own session history on the owner machine.
 Shell commands require approval for each request.
 The daemon resumes saved conversations after restart and marks interrupted prompts as failed to prevent duplicate execution.
 Set `CUELOOP_AGENT_HARNESS=pi` to use Pi Durable for new conversations.

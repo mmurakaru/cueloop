@@ -19,6 +19,7 @@ await thread.prompt("Revise the plan using my feedback.");
 Enable `thread_agent = true` under `[experimental]` in `config.toml` and start the Cueloop CLI daemon before running agent examples.
 Kundi runs new Threads by default.
 Sign in with Kundi and select a model from its configured provider.
+Kundi keeps its own session history after you delete a Cueloop Thread.
 The examples send real prompts.
 Use a model offered by the configured harness or omit `model` to use its default.
 The daemon saves the Thread before it selects a model.
