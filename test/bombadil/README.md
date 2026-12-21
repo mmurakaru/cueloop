@@ -68,4 +68,4 @@ bun run test:bombadil --scenario plan --reproduce tmp/bombadil-plan/plan/trace.b
 > Different timing can change which actions are available and produce a divergence error.
 > Keep the original specification, tool versions, report, and trace when investigating a violation.
 
-The [upstream terminal driver](https://github.com/antithesishq/bombadil/tree/v0.8.0/lib/bombadil-terminal) defines the rendered-state and action contracts.
+The [upstream terminal driver](https://github.com/antithesishq/bombadil/tree/v0.8.1/lib/bombadil-terminal) defines the rendered-state and action contracts.
