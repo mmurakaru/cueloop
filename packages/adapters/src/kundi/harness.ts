@@ -20,6 +20,7 @@ export function createKundiHarness(createAgent: AgentFactory = openAgent): Agent
 
 function connectKundi(options: AgentHarnessOptions, createAgent: AgentFactory) {
   let agent: Agent | undefined;
+  let modelChange: Promise<string> | undefined;
   let active: AbortController | undefined;
   let pending: { id: string; resolve: (allowed: boolean) => void } | undefined;
   let closed = false;
@@ -101,6 +102,8 @@ function connectKundi(options: AgentHarnessOptions, createAgent: AgentFactory) {
   return {
     start: () => open(options.model?.replace(/^[^/]+\//, "")),
     async configure(id: string, value: string) {
+      if (modelChange) throw new Error("Kundi is already switching models");
+
       if (!agent || active || id !== "model" || !value.startsWith(agent.provider + "/"))
         throw new Error("Select a model from the current Kundi provider");
 
@@ -108,7 +111,12 @@ function connectKundi(options: AgentHarnessOptions, createAgent: AgentFactory) {
 
       if (!model.trim()) throw new Error("Missing Kundi model");
 
-      await open(model);
+      modelChange = open(model);
+      try {
+        await modelChange;
+      } finally {
+        modelChange = undefined;
+      }
     },
     async prompt(text: string) {
       if (!agent || closed || active) throw new Error("Kundi is not ready for a prompt");
@@ -118,6 +126,9 @@ function connectKundi(options: AgentHarnessOptions, createAgent: AgentFactory) {
       active = controller;
 
       try {
+        if (modelChange) await modelChange;
+
+        controller.signal.throwIfAborted();
         const answer = await agent.prompt(text, { signal: controller.signal });
 
         controller.signal.throwIfAborted();
