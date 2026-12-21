@@ -10,7 +10,12 @@ import {
   type ThreadAgentState,
   type WorkspaceKey,
 } from "@cueloop/schema";
-import { DaemonClient, DaemonClientError, type ConnectOptions } from "./client";
+import {
+  DaemonClient,
+  DaemonClientError,
+  type ConnectOptions,
+  type SyncThreadConnection,
+} from "./client";
 import { DaemonTransportError, type DaemonRequestOptions } from "./client-errors";
 import {
   createSdkThreadId,
@@ -167,6 +172,17 @@ export class OwnerDaemonSdk extends ReviewDaemonSdk {
   get threads() {
     return {
       ...super.threads,
+      sync: (
+        threadId: SdkThreadId,
+        connection: Omit<SyncThreadConnection, "recordIdentifier">,
+        options?: DaemonRequestOptions,
+      ): Promise<SdkThread> =>
+        this.client.request(
+          "session.syncImport",
+          { id: threadId, connection },
+          SdkThreadRecordSchema,
+          { timeoutMs: 90_000, ...options },
+        ),
       create: (
         input: { workspace: WorkspaceKey; artifact: Artifact },
         options?: DaemonRequestOptions,

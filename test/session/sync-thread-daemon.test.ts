@@ -7,6 +7,8 @@ import {
 } from "../helpers/sync-thread-drafts";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import { Effect } from "effect";
+import { Cueloop, createCueloop, type SyncOptions } from "@cueloop/sdk";
 import { DaemonServer } from "@cueloop/daemon";
 import { DaemonClient } from "@cueloop/daemon/client";
 import { createSyncClient } from "@cueloop/sync";
@@ -38,9 +40,28 @@ async function retryTestRetainedSyncCommand(
   await owner.sessionSyncRetry(threadIdentifier, retained.draftIdentifier);
 }
 
-test.skipIf(process.env.CUELOOP_RUN_SYNC !== "1").each(["pending", "confirmed"] as const)(
+async function importWithPromises(home: string, id: string, connection: SyncOptions) {
+  using loop = await createCueloop({ home, autostart: false });
+
+  return await loop.threads.join(id).sync(connection);
+}
+
+function importWithEffect(home: string, id: string, connection: SyncOptions) {
+  const program = Effect.gen(function* () {
+    const loop = yield* Cueloop;
+
+    return yield* loop.threads.join(id).sync(connection);
+  });
+
+  return Effect.runPromise(program.pipe(Effect.provide(Cueloop.layer({ home, autostart: false }))));
+}
+
+test.skipIf(process.env.CUELOOP_RUN_SYNC !== "1").each([
+  ["pending", importWithPromises],
+  ["confirmed", importWithEffect],
+] as const)(
   "native daemon import retains adapter delivery across restart with a %s command receipt",
-  async (receiptAtShutdown) => {
+  async (receiptAtShutdown, importThread) => {
     const stack = await createTestSyncStack({
       application: "thread",
       collaborator: true,
@@ -83,15 +104,16 @@ test.skipIf(process.env.CUELOOP_RUN_SYNC !== "1").each(["pending", "confirmed"] 
         { type: "plan", content: "Original plan", meta: { title: "Native imported Thread" } },
       );
       const binding = await owner.harnessBind(thread.id, "claude-code", "sync-owner-test");
-      const imported = await owner.sessionSyncImport(thread.id, {
+      const connection = {
         authorityURL: stack.authorityURL,
         cacheURL: stack.cacheURL,
         workspaceIdentifier: workspace.id,
         actorIdentifier: stack.userID,
         authenticationTokenEnvironment: credentialVariable,
-      });
+      };
+      const imported = await importThread(home, thread.id, connection);
 
-      expect(imported.id).toBe(thread.id);
+      expect(thread.id).toBe(imported.id);
       expect(() => server.core.sessionSetWorkingCopy(thread.id, "Competing local edit")).toThrow(
         "authority",
       );
