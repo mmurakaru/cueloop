@@ -1,9 +1,10 @@
+import { isThreadHarness, type ThreadHarness } from "@cueloop/schema";
 import { DaemonClient } from "@cueloop/daemon/client";
 
 /** Global harness flags never consume a session primitive's unrelated --harness argument. */
 interface HarnessSelection {
   args: string[];
-  harness?: "pi" | "fx";
+  harness?: ThreadHarness;
 }
 
 export function parseHarnessSelection(args: readonly string[]): HarnessSelection {
@@ -19,8 +20,10 @@ export function parseHarnessSelection(args: readonly string[]): HarnessSelection
   const flag = remaining[index]!;
   const value = flag === "--harness" ? remaining[index + 1] : flag.slice("--harness=".length);
 
-  if (value !== "pi" && value !== "fx")
-    throw new Error("Thread harness selection requires --harness pi or --harness fx");
+  if (!isThreadHarness(value))
+    throw new Error(
+      "Thread harness selection requires --harness kundi, --harness pi or --harness fx",
+    );
 
   remaining.splice(index, flag === "--harness" ? 2 : 1);
 
@@ -31,7 +34,7 @@ export function parseHarnessSelection(args: readonly string[]): HarnessSelection
 }
 
 /** A running daemon must confirm the requested default before a launcher opens its UI. */
-export async function assertDaemonHarness(harness: "pi" | "fx"): Promise<void> {
+export async function assertDaemonHarness(harness: ThreadHarness): Promise<void> {
   const client = await DaemonClient.connect({ autostart: true });
 
   try {

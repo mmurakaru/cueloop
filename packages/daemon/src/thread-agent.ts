@@ -266,8 +266,7 @@ export class ThreadAgentManager {
   private switchHarness(state: ThreadAgentState, target: string): ThreadAgentState {
     const adapter = this.options.adapters?.[target];
 
-    if (!adapter || adapter.recovery !== "durable")
-      throw new Error("Thread harness is unavailable for durable handoff");
+    if (!adapter?.recovery) throw new Error("Thread harness is unavailable for durable handoff");
 
     if (state.handoff && (state.handoff.status !== "queued" || state.phase.kind === "running")) {
       state.handoff.requestedTarget = target;
@@ -339,7 +338,7 @@ export class ThreadAgentManager {
 
       if (!this.handoffCurrent(state)) return;
 
-      const sessionId = state.harness?.sessionId;
+      const sessionId = handoffSessionId(original, handoff.target);
 
       state.handoff = {
         ...intent,
@@ -527,25 +526,7 @@ export class ThreadAgentManager {
     state.phase = { kind: "running" };
     const thread = this.options.getThread(state.threadId);
     const revision = thread.revisions.at(-1)?.revision ?? 1;
-    const prompt =
-      submission.harnessPrompt ??
-      `You are assisting cueloop Thread ${thread.id}. Answer this input individually. Use cueloop tools when the user asks to reply to a comment or return feedback to the main session. A reply to a Changes comment must use its original annotation ID.
-Reviewed artifact:
-${thread.artifact.content.slice(0, 32768)}
-Conversation:
-${
-  this.adapter(state).id === "pi"
-    ? "Continued in the durable conversation."
-    : state.messages
-        .filter((entry) => entry.submissionId !== submission.id)
-        .map((entry) => `${entry.role}: ${entry.text}`)
-        .join("\n")
-        .slice(-65536)
-}
-Comment ID: ${submission.commentId ?? "none"}
-Quote: ${submission.quote ?? ""}
-Discussion context: ${submission.context ?? submission.messageId ?? ""}
-Input: ${submission.prompt}`;
+    const prompt = submission.harnessPrompt ?? submissionPrompt(thread, state, submission);
 
     try {
       submission.harnessPrompt = state.continuation
@@ -917,6 +898,7 @@ Input: ${submission.prompt}`;
       const connection = adapter.connect({
         cwd: thread.artifact.meta.cwd ?? thread.workspace.repoRoot,
         sessionId: state.harness?.sessionId,
+        model: state.configOptions?.find((option) => option.id === "model")?.currentValue,
         tools: this.handoffTools(state, thread),
         onEvent: (event) => this.receive(state, event),
         onExit: (error) => {
@@ -1168,4 +1150,37 @@ function commentDiscussion(state: ThreadAgentState, thread: Thread, commentId: s
       (entry) => ({ id: entry.id, body: entry.body }),
     ),
   });
+}
+
+function handoffSessionId(source: ThreadAgentState["harness"], target: string) {
+  // Pi and fx share the durable conversation store. Kundi owns its session files.
+  if (source?.id === "kundi" || target === "kundi") return undefined;
+
+  return source?.sessionId;
+}
+
+function submissionPrompt(thread: Thread, state: ThreadAgentState, submission: AgentSubmission) {
+  const harness = state.harness?.id;
+  const toolInstructions =
+    harness === "kundi"
+      ? ""
+      : " Use cueloop tools when the user asks to reply to a comment or return feedback to the main session. A reply to a Changes comment must use its original annotation ID.";
+
+  return `You are assisting cueloop Thread ${thread.id}. Answer this input individually.${toolInstructions}
+Reviewed artifact:
+${thread.artifact.content.slice(0, 32768)}
+Conversation:
+${
+  harness === "pi" || harness === "kundi"
+    ? "Continued in the durable conversation."
+    : state.messages
+        .filter((entry) => entry.submissionId !== submission.id)
+        .map((entry) => `${entry.role}: ${entry.text}`)
+        .join("\n")
+        .slice(-65536)
+}
+Comment ID: ${submission.commentId ?? "none"}
+Quote: ${submission.quote ?? ""}
+Discussion context: ${submission.context ?? submission.messageId ?? ""}
+Input: ${submission.prompt}`;
 }

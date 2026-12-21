@@ -33,6 +33,7 @@
     "./github-review-comment": "./src/github-review-comment.ts",
     "./wake-message": "./src/wake-message.ts",
     "./thread-harness": "./src/thread-harness.ts",
+    "./kundi/harness": "./src/kundi/harness.ts",
     "./fx/harness": "./src/fx/harness.ts",
     "./herdr-acp": "./src/herdr-acp/index.ts",
     "./pi/harness-output": "./src/pi/harness-output.ts",
@@ -44,6 +45,7 @@
     "access": "public"
   },
   "dependencies": {
+    "@90percent/kundi": "0.1.0-beta.11",
     "@cueloop/daemon": "0.1.0-alpha.123",
     "@cueloop/schema": "0.1.0-alpha.123",
     "@cueloop/sync": "0.1.0-alpha.123",

@@ -56,7 +56,12 @@ An acknowledged approval permits one unchanged plan pass through the controller.
 
 ## Run Thread agents
 
-Pi Durable owns new Thread conversations under `<cueloop-home>/pi-conversations/<session-id>`.
+Kundi runs new Thread conversations with the credentials, provider and tools configured on the owner machine.
+Shell commands require approval for each request.
+The daemon resumes saved conversations after restart and marks interrupted prompts as failed to prevent duplicate execution.
+Set `CUELOOP_AGENT_HARNESS=pi` to use Pi Durable for new conversations.
+
+Pi Durable stores its Thread conversations under `<cueloop-home>/pi-conversations/<session-id>`.
 The owner supplies models, credentials, storage, and execution.
 The supplied execution environment runs on the owner machine and is not a sandbox.
 Set `CUELOOP_AGENT_HARNESS=fx` to select the fx ACP adapter for new conversations.

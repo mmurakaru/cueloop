@@ -725,7 +725,7 @@ test("a malformed Thread section does not discard other preferences", () => {
       );
       const config = loadConfig({ userConfigPath: path });
 
-      expect(config.thread.harness).toBe("pi");
+      expect(config.thread.harness).toBe("kundi");
       expect(config.experimental.threadAgent).toBe(true);
       expect(config.ui.theme).toBe("cueloop");
     }

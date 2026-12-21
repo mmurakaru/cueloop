@@ -17,8 +17,13 @@ async function waitForTestIdle(manager: ThreadAgentManager, id: string) {
   throw new Error("Test harness did not settle");
 }
 
-for (const first of ["pi", "fx"] as const) {
-  test(`handoff ${first} preserves transcript and runtime identity in both directions`, async () => {
+for (const [first, target] of [
+  ["pi", "fx"],
+  ["fx", "pi"],
+  ["pi", "kundi"],
+  ["kundi", "fx"],
+] as const) {
+  test(`handoff from ${first} to ${target} preserves transcript and respects session ownership`, async () => {
     const home = mkdtempSync(join(tmpdir(), "cueloop-switch-"));
     const thread: Thread = {
       schemaVersion: SCHEMA_VERSION,
@@ -35,10 +40,10 @@ for (const first of ["pi", "fx"] as const) {
     const adapter = (id: string): AgentHarnessAdapter => ({
       id,
       label: id,
-      recovery: "durable",
+      recovery: id === "kundi" ? "session" : "durable",
       connect(options) {
         return {
-          start: async () => options.sessionId ?? "shared-runtime",
+          start: async () => options.sessionId ?? `${id}-session`,
           async prompt(text) {
             prompts.push({ backend: id, text, session: options.sessionId });
 
@@ -73,7 +78,7 @@ for (const first of ["pi", "fx"] as const) {
         };
       },
     });
-    const adapters = { pi: adapter("pi"), fx: adapter("fx") };
+    const adapters = { pi: adapter("pi"), fx: adapter("fx"), kundi: adapter("kundi") };
     const manager = new ThreadAgentManager({
       home,
       enabled: true,
@@ -82,7 +87,7 @@ for (const first of ["pi", "fx"] as const) {
       getThread: () => thread,
       onChange() {},
     });
-    const target = first === "pi" ? "fx" : "pi";
+    const sharedSession = first !== "kundi" && target !== "kundi";
 
     try {
       manager.prompt({ id: thread.id, text: "Fix retries" });
@@ -93,7 +98,10 @@ for (const first of ["pi", "fx"] as const) {
       await manager.configure({ id: thread.id, configId: "harness", value: target });
       const switched = await waitForTestIdle(manager, thread.id);
 
-      expect(switched.harness).toMatchObject({ id: target, sessionId: "shared-runtime" });
+      expect(switched.harness).toMatchObject({
+        id: target,
+        sessionId: `${sharedSession ? first : target}-session`,
+      });
       expect(switched.messages).toEqual(before);
       expect(switched.tools).toEqual(tools);
       expect(switched.continuation).toContain("Next: test cancellation");
@@ -102,7 +110,7 @@ for (const first of ["pi", "fx"] as const) {
       const received = prompts.at(-1)!;
 
       expect(received.backend).toBe(target);
-      expect(received.session).toBe("shared-runtime");
+      expect(received.session).toBe(sharedSession ? `${first}-session` : undefined);
       expect(received.text).toContain("Next: test cancellation");
       expect(received.text).toContain("Current request:");
       expect(manager.get(thread.id).messages.at(-1)?.text).toBe(`${target} answer`);

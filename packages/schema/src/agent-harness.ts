@@ -6,6 +6,14 @@ export const AGENT_REASONING_EFFORTS = ["low", "medium", "high", "xhigh"] as con
 /** Reasoning effort stored in the new-conversation defaults. */
 export type AgentReasoningEffort = (typeof AGENT_REASONING_EFFORTS)[number];
 
+export const THREAD_HARNESSES = ["kundi", "pi", "fx"] as const;
+
+export type ThreadHarness = (typeof THREAD_HARNESSES)[number];
+
+export function isThreadHarness(value: string | undefined): value is ThreadHarness {
+  return THREAD_HARNESSES.some((harness) => harness === value);
+}
+
 /** Model identity and effort supplied by the owner for new Thread conversations. */
 export interface ThreadModelDefaults {
   model: string;
@@ -54,6 +62,7 @@ export interface AgentHarnessConnection {
 export interface AgentHarnessOptions {
   cwd: string;
   sessionId?: string;
+  model?: string;
   agentProcessKey?: string;
   tools?: AgentHarnessTools;
   onEvent: (event: AgentHarnessEvent) => void;
@@ -64,7 +73,7 @@ export interface AgentHarnessOptions {
 export interface AgentHarnessAdapter {
   id: string;
   label: string;
-  recovery?: "durable";
+  recovery?: "durable" | "session";
   connect(options: AgentHarnessOptions): AgentHarnessConnection;
   remove?(sessionId: string): void | Promise<void>;
 }

@@ -12,6 +12,8 @@ import { OBSIDIAN_DEFAULTS, type ObsidianConfig } from "@cueloop/integration-obs
 import {
   AGENT_REASONING_EFFORTS,
   THREAD_MODEL_DEFAULTS,
+  THREAD_HARNESSES,
+  type ThreadHarness,
   type ThreadModelDefaults,
   MESSAGE_OUTCOMES,
   type MessageOutcome,
@@ -134,7 +136,7 @@ export interface CueloopConfig {
   actions: QuickAction[];
   skillsPath: string;
   review: ReviewConfig;
-  thread: { harness: "pi" | "fx"; pi: ThreadModelDefaults; fx: ThreadModelDefaults };
+  thread: { harness: ThreadHarness; pi: ThreadModelDefaults; fx: ThreadModelDefaults };
   integrations: IntegrationsConfig;
   experimental: ExperimentalConfig;
 }
@@ -207,7 +209,7 @@ const ConfigDocumentSchema = v.object({
   thread: v.fallback(
     v.optional(
       v.object({
-        harness: v.fallback(v.optional(v.picklist(["pi", "fx"])), undefined),
+        harness: v.fallback(v.optional(v.picklist(THREAD_HARNESSES)), undefined),
         pi: v.fallback(v.optional(ThreadModelDefaultsSchema), undefined),
         fx: v.fallback(v.optional(ThreadModelDefaultsSchema), undefined),
       }),
@@ -451,7 +453,7 @@ export function loadConfig(
     skillsPath: join(homedir(), ".agents", "skills"),
     review: { skill: "code-review", workspace: "worktree" },
     thread: {
-      harness: "pi",
+      harness: "kundi",
       pi: { ...THREAD_MODEL_DEFAULTS.pi },
       fx: { ...THREAD_MODEL_DEFAULTS.fx },
     },
@@ -735,7 +737,7 @@ export function persistExperimentalSync(
 }
 
 /** The preferred harness affects new Threads; existing Threads require a handoff. */
-export function persistThreadHarness(harness: "pi" | "fx", userConfigPath?: string): void {
+export function persistThreadHarness(harness: ThreadHarness, userConfigPath?: string): void {
   persistTableSetting("thread", "harness", tomlString(harness), userConfigPath);
 }
 
