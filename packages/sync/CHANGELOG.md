@@ -1,5 +1,11 @@
 # @cueloop/sync
 
+## 0.1.0-alpha.124
+
+### Patch Changes
+
+- [#771](https://github.com/mmurakaru/cueloop/pull/771) [`e2682cd`](https://github.com/mmurakaru/cueloop/commit/e2682cd47f4fd4024d6dcdcf4659045a9ac5a4c4) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update OpenTUI, TanStack Virtual, Chord, pi AI, pi durable, Puppeteer, the MCP server, Zero and Postgres.
+
 ## 0.1.0-alpha.123
 
 ### Patch Changes

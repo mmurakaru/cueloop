@@ -1,5 +1,12 @@
 # @cueloop/schema
 
+## 0.1.0-alpha.124
+
+### Minor Changes
+
+- [#772](https://github.com/mmurakaru/cueloop/pull/772) [`0dc0460`](https://github.com/mmurakaru/cueloop/commit/0dc0460cc7489d5d3d2a510ee17da0684227a3df) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Use Kundi for new Thread agent sessions and preserve existing pi and fx sessions.
+  Allow owners to import a Thread into a sync workspace through Promises or Effect.
+
 ## 0.1.0-alpha.123
 
 ### Patch Changes

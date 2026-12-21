@@ -1,5 +1,13 @@
 # @cueloop/integration-obsidian
 
+## 0.1.0-alpha.124
+
+### Patch Changes
+
+- Updated dependencies [[`0dc0460`](https://github.com/mmurakaru/cueloop/commit/0dc0460cc7489d5d3d2a510ee17da0684227a3df)]:
+  - @cueloop/schema@0.1.0-alpha.124
+  - @cueloop/extension-api@0.1.0-alpha.124
+
 ## 0.1.0-alpha.123
 
 ### Patch Changes

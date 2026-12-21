@@ -1,14 +1,14 @@
 {
   "name": "@cueloop/sdk",
-  "version": "0.1.0-alpha.123",
+  "version": "0.1.0-alpha.124",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@cueloop/daemon": "workspace:*",
-    "@cueloop/schema": "workspace:*",
+    "@cueloop/daemon": "0.1.0-alpha.124",
+    "@cueloop/schema": "0.1.0-alpha.124",
     "effect": "^4.2.1"
   }
 }
