@@ -1,9 +1,27 @@
 # @cueloop/sdk
 
-Use [Promises](../../examples/sdk/promise.ts) or [Effect](../../examples/sdk/effect.ts) to run the same agent review loop.
-Both clients use the local Cueloop daemon.
+Create a Thread, review an agent reply and send feedback with [Promises](https://github.com/mmurakaru/cueloop/blob/main/examples/sdk/promise.ts) or [Effect](https://github.com/mmurakaru/cueloop/blob/main/examples/sdk/effect.ts).
+Both clients connect to the local Cueloop daemon.
+
+## Install
+
+Use Bun 1.3 or later.
+
+```sh
+bun add @cueloop/sdk@alpha
+```
 
 ## Create and review a Thread
+
+Sign in with Kundi and enable Thread agents in your Cueloop `config.toml`.
+
+```toml
+[experimental]
+thread_agent = true
+```
+
+Start the daemon in a separate terminal with `bunx cueloop@alpha daemon`.
+The example sends real prompts to the configured provider.
 
 ```ts
 import { createCueloop } from "@cueloop/sdk";
@@ -16,13 +34,10 @@ await thread.comment("Magic links", "Expire after 15 minutes");
 await thread.prompt("Revise the plan using my feedback.");
 ```
 
-Enable `thread_agent = true` under `[experimental]` in `config.toml` and start the Cueloop CLI daemon before running agent examples.
-Kundi runs new Threads by default.
-Sign in with Kundi and select a model from its configured provider.
+New Threads use Kundi and its default model unless you select another harness or model.
 Kundi keeps its own session history after you delete a Cueloop Thread.
-The examples send real prompts.
-Use a model offered by the configured harness or omit `model` to use its default.
-The daemon saves the Thread before it selects a model.
+
+## Thread operations
 
 - `threads.create({ type: "plan", content })` starts a review with an existing artifact.
 - `threads.join(id)` returns a handle to an existing Thread.
@@ -42,7 +57,7 @@ The daemon saves the Thread before it selects a model.
 ## Connect as a reviewer
 
 Only owners can create Threads or prompt agents.
-See [the two-client review example](../../examples/sdk/run.ts) for a local collaborator.
+See [the two-client review example](https://github.com/mmurakaru/cueloop/blob/main/examples/sdk/run.ts) for a local collaborator.
 
 For Promises, pass `{ role: "collaborator", author: "Maya" }` to `createCueloop`.
 For Effect, provide `CueloopReviewer.layer({ role: "collaborator", author: "Maya" })` and use `yield* CueloopReviewer`.
@@ -54,7 +69,7 @@ Joining by ID is synchronous in both interfaces.
 
 ## Sync a Thread
 
-The owner can transfer a local Thread to a [configured sync workspace](../daemon/SDK.md#workspace-authority).
+The owner can transfer a local Thread to a [configured sync workspace](https://github.com/mmurakaru/cueloop/blob/main/packages/daemon/SDK.md#workspace-authority).
 Enable `sync = true` under `[experimental]` and set the authentication token in the daemon environment.
 
 ```ts
