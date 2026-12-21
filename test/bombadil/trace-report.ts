@@ -61,7 +61,7 @@ export function bombadilPropertiesPassed(
 
   if (scenario === "negative-control") {
     return (
-      exitCode === 1 &&
+      exitCode === 2 &&
       trace.violations.length === 1 &&
       trace.violations[0] === "noReplacementChars"
     );

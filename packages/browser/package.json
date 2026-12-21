@@ -27,7 +27,7 @@
     "access": "public"
   },
   "dependencies": {
-    "puppeteer-core": "25.19.0",
+    "puppeteer-core": "26.0.0",
     "valibot": "^1.6.0"
   },
   "engines": {
