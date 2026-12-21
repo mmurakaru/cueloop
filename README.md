@@ -87,7 +87,7 @@ The pi package includes cueloop workflow skills. Use `/cueloop:plan`, `/cueloop:
 | package                                                                                        | description                                           |
 | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | [`cueloop`](https://www.npmjs.com/package/cueloop)                                             | the CLI and TUI                                       |
-| [`@cueloop/sdk`](./packages/sdk)                                                               | Promise and Effect APIs for Threads and agent prompts |
+| [`@cueloop/sdk`](https://www.npmjs.com/package/@cueloop/sdk)                                   | Promise and Effect APIs for Threads and agent prompts |
 | [`@cueloop/schema`](https://www.npmjs.com/package/@cueloop/schema)                             | the Thread primitive, anchors, feedback serialization |
 | [`@cueloop/daemon`](https://www.npmjs.com/package/@cueloop/daemon)                             | the session daemon and its client                     |
 | [`@cueloop/client`](https://www.npmjs.com/package/@cueloop/client)                             | the review UI                                         |
