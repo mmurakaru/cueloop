@@ -1,5 +1,12 @@
 # @cueloop/pi
 
+## 0.1.0-alpha.125
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cueloop/adapters@0.1.0-alpha.125
+
 ## 0.1.0-alpha.124
 
 ### Patch Changes

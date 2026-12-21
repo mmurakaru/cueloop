@@ -1,5 +1,17 @@
 # cueloop
 
+## 0.1.0-alpha.125
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cueloop/adapters@0.1.0-alpha.125
+  - @cueloop/client@0.1.0-alpha.125
+  - @cueloop/daemon@0.1.0-alpha.125
+  - @cueloop/extension-api@0.1.0-alpha.125
+  - @cueloop/schema@0.1.0-alpha.125
+  - @cueloop/sync@0.1.0-alpha.125
+
 ## 0.1.0-alpha.124
 
 ### Minor Changes

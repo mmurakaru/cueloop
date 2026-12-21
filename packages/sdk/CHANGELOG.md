@@ -1,5 +1,14 @@
 # @cueloop/sdk
 
+## 0.1.0-alpha.125
+
+### Patch Changes
+
+- [#773](https://github.com/mmurakaru/cueloop/pull/773) [`e88fa93`](https://github.com/mmurakaru/cueloop/commit/e88fa93f08fcb711a22b2fba01ebcd7e4db46218) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Publish the Thread SDK with the Cueloop release and verify its Promise and Effect exports from npm.
+- Updated dependencies []:
+  - @cueloop/daemon@0.1.0-alpha.125
+  - @cueloop/schema@0.1.0-alpha.125
+
 ## 0.1.0-alpha.124
 
 ### Minor Changes
