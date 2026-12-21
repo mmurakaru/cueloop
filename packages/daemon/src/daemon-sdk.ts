@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import {
   newAnnotationId,
+  type AgentComment,
   type Annotation,
   type Artifact,
   type Message,
@@ -207,6 +208,26 @@ export class OwnerDaemonSdk extends ReviewDaemonSdk {
   };
 
   readonly agents = {
+    configure: (
+      input: { threadId: SdkThreadId; configId?: string; value?: string },
+      options?: DaemonRequestOptions,
+    ): Promise<ThreadAgentState> =>
+      this.client.request(
+        "agent.configure",
+        { id: input.threadId, configId: input.configId, value: input.value },
+        ThreadAgentSchema,
+        options,
+      ),
+    comment: (
+      input: { threadId: SdkThreadId; comment: AgentComment },
+      options?: DaemonRequestOptions,
+    ): Promise<ThreadAgentState> =>
+      this.client.request(
+        "agent.comment",
+        { id: input.threadId, comment: input.comment },
+        ThreadAgentSchema,
+        options,
+      ),
     get: (threadId: SdkThreadId, options?: DaemonRequestOptions): Promise<ThreadAgentState> =>
       this.client.request("agent.get", { id: threadId }, ThreadAgentSchema, options),
     prompt: async (

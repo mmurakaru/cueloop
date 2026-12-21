@@ -101,6 +101,10 @@ function effectSdkService(sdk: OwnerDaemonSdk): CueloopSdk["Service"] {
         sdkEffect((request) => sdk.sessions.sendMessage(input, request), options),
     },
     agents: {
+      configure: (input, options) =>
+        sdkEffect((request) => sdk.agents.configure(input, request), options),
+      comment: (input, options) =>
+        sdkEffect((request) => sdk.agents.comment(input, request), options),
       get: (id, options) => sdkEffect((request) => sdk.agents.get(id, request), options),
       prompt: (input, options) =>
         sdkEffect((request) => sdk.agents.prompt(input, request), options),
