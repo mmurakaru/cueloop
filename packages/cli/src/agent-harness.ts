@@ -4,13 +4,14 @@ import { createThreadHarness } from "@cueloop/adapters/thread-harness";
 import { createFxHarness } from "@cueloop/adapters/fx/harness";
 import { resolveHerdrAcp } from "@cueloop/adapters/herdr-acp";
 import { loadConfig } from "@cueloop/client/config";
-import type { AgentHarnessAdapter } from "@cueloop/schema";
+import { createKundiHarness } from "@cueloop/adapters/kundi/harness";
+import { isThreadHarness, type ThreadHarness, type AgentHarnessAdapter } from "@cueloop/schema";
 
 /** Explicit startup selection overrides the owner and workspace preferences. */
-export function configuredAgentHarnessId(repoRoot?: string): "pi" | "fx" {
+export function configuredAgentHarnessId(repoRoot?: string): ThreadHarness {
   const id = process.env.CUELOOP_AGENT_HARNESS ?? loadConfig({ repoRoot }).thread.harness;
 
-  if (id !== "pi" && id !== "fx") throw new Error(`Thread agent harness is not installed: ${id}`);
+  if (!isThreadHarness(id)) throw new Error(`Thread agent harness is not installed: ${id}`);
 
   return id;
 }
@@ -31,6 +32,7 @@ export function herdrAcpEnabled(repoRoot?: string): boolean {
 
 export function installedAgentHarnesses() {
   return {
+    kundi: createKundiHarness(),
     pi: createPiHarness({
       home: cueloopHome(),
       defaults: (cwd) => loadConfig({ repoRoot: cwd }).thread.pi,

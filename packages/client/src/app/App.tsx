@@ -1,4 +1,4 @@
-import { THREAD_MODEL_DEFAULTS } from "@cueloop/schema";
+import { THREAD_MODEL_DEFAULTS, type ThreadHarness } from "@cueloop/schema";
 import { useThreadHarnessSetting } from "../settings/use-thread-harness-setting";
 import React, {
   useCallback,
@@ -800,7 +800,7 @@ export function App({
   };
 
   const [agentState, setAgentState] = useState<import("@cueloop/schema").ThreadAgentState>();
-  const [threadHarness, setThreadHarness] = useState<"pi" | "fx">("pi");
+  const [threadHarness, setThreadHarness] = useState<ThreadHarness>("kundi");
 
   const harnessSetting = useThreadHarnessSetting({
     home,

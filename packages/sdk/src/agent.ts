@@ -74,6 +74,13 @@ export async function selectModel(
   const matches = values.includes(model)
     ? [model]
     : values.filter((value) => value.endsWith(`/${model}`));
+
+  if (!matches.length && option?.category === "custom_model" && model.trim()) {
+    const provider = option.currentValue.split("/")[0];
+
+    matches.push(model.includes("/") ? model : `${provider}/${model}`);
+  }
+
   const [value] = matches;
 
   if (!value || matches.length !== 1) {

@@ -5,10 +5,12 @@ import {
   type ReviewDaemonSdk,
 } from "@cueloop/daemon/sdk";
 import { resolveWorkspace } from "@cueloop/daemon/thread-review";
+import type { SyncThreadConnection } from "@cueloop/daemon/client";
 import type { Artifact } from "@cueloop/schema";
 import { reviewThread } from "./review";
 import { createAgent, selectModel } from "./agent";
 
+export type SyncOptions = Omit<SyncThreadConnection, "recordIdentifier">;
 type ConnectionOptions = { home?: string; autostart?: boolean };
 export type OwnerOptions = ConnectionOptions & { role?: "owner" };
 export type ReviewerOptions = ConnectionOptions & {
@@ -42,7 +44,10 @@ function ownerConnection(client: OwnerDaemonSdk) {
     const review = reviewThread(client, threadId);
     const agent = createAgent(client, threadId, review.comment);
 
-    return { ...review, ...agent };
+    const sync = (connection: SyncOptions, signal?: AbortSignal) =>
+      client.threads.sync(threadId, connection, { signal });
+
+    return { ...review, ...agent, sync };
   }
 
   async function create(input: ThreadInput, signal?: AbortSignal) {

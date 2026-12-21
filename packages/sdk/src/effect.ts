@@ -6,6 +6,7 @@ import {
   type OwnerOptions,
   type ReviewerOptions,
   type ThreadInput,
+  type SyncOptions,
   type OwnerThread,
   type OwnerConnection,
   type ReviewConnection,
@@ -54,7 +55,11 @@ function ownerThread(thread: OwnerThread) {
     return request((signal) => thread.prompt(text, { ...options, signal }));
   }
 
-  return { ...reviewThread(thread), prompt };
+  function sync(connection: SyncOptions) {
+    return request((signal) => thread.sync(connection, signal));
+  }
+
+  return { ...reviewThread(thread), prompt, sync };
 }
 
 function reviewThread(thread: ReviewThread | OwnerThread) {

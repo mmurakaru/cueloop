@@ -23,6 +23,8 @@ import {
 } from "../appearance/theme-presets";
 import {
   AGENT_REASONING_EFFORTS,
+  THREAD_HARNESSES,
+  type ThreadHarness,
   type ThreadModelDefaults,
   type AgentReasoningEffort,
 } from "@cueloop/schema";
@@ -112,9 +114,9 @@ export function useSettingsDialog(params: {
   reviewSkill: string;
   reviewWorkspace: ReviewWorkspaceMode;
   setReviewWorkspace: Dispatch<SetStateAction<ReviewWorkspaceMode>>;
-  threadHarness?: "pi" | "fx";
+  threadHarness?: ThreadHarness;
   canSwitchHarness?: boolean;
-  onSwitchHarness?: (harness: "pi" | "fx") => void;
+  onSwitchHarness?: (harness: ThreadHarness) => void;
 }): SettingsDialogModel {
   const {
     theme,
@@ -265,7 +267,7 @@ export function useSettingsDialog(params: {
                 key: "threadHarness",
                 label: "Harness",
                 kind: "cycle" as const,
-                options: ["pi", "fx"],
+                options: [...THREAD_HARNESSES],
               },
               { key: "piModel", label: "pi default model", kind: "text" as const },
               {
@@ -348,7 +350,7 @@ export function useSettingsDialog(params: {
     syncGithub: "enter to sync",
     reviewSkill,
     reviewWorkspace,
-    threadHarness: threadHarness ?? "pi",
+    threadHarness: threadHarness ?? "kundi",
     piModel: threadDefaults.pi.model.replace(/^[^/]+\//, ""),
     piEffort: threadDefaults.pi.effort,
     fxModel: threadDefaults.fx.model.replace(/^[^/]+\//, ""),
@@ -371,7 +373,9 @@ export function useSettingsDialog(params: {
         [harness]: { ...defaults[harness], effort },
       }));
     } else if (rowKey === "threadHarness") {
-      onSwitchHarness?.(threadHarness === "fx" ? "pi" : "fx");
+      const index = THREAD_HARNESSES.indexOf(threadHarness ?? "kundi");
+
+      onSwitchHarness?.(THREAD_HARNESSES[(index + 1) % THREAD_HARNESSES.length]!);
     } else if (rowKey === "autoClose") {
       const next: AutoClose = autoClose === "off" ? 3 : autoClose === 3 ? 10 : "off";
 

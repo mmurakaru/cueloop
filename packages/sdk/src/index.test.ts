@@ -41,6 +41,7 @@ test("a second client comments on a live Thread without owner privileges", async
 
     await initial.promise;
     expect("create" in reviewer).toBe(false);
+    expect("sync" in peer).toBe(false);
     await expect(peer.comment("Ship", "Which one?")).rejects.toThrow("ambiguous");
     await expect(peer.comment("Monday", "Missing")).rejects.toThrow("not found");
     await peer.comment("Friday", "Who is on call?");
@@ -73,6 +74,7 @@ test("Effect reviewers can observe and annotate a Thread with review permissions
 
     expect("create" in reviewer.threads).toBe(false);
     expect("prompt" in peer).toBe(false);
+    expect("sync" in peer).toBe(false);
 
     yield* peer.subscribe(
       (snapshot) => {

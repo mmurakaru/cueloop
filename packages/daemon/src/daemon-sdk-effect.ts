@@ -87,6 +87,8 @@ function effectSdkService(sdk: OwnerDaemonSdk): CueloopSdk["Service"] {
           { bufferSize: 1, strategy: "sliding" },
         ),
       get: (id, options) => sdkEffect((request) => sdk.threads.get(id, request), options),
+      sync: (id, connection, options) =>
+        sdkEffect((request) => sdk.threads.sync(id, connection, request), options),
       create: (input, options) =>
         sdkEffect((request) => sdk.threads.create(input, request), options),
     },

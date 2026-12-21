@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ThreadHarness } from "@cueloop/schema";
 import { loadConfig } from "./config";
 import { expect, test } from "bun:test";
 import React, { useState } from "react";
@@ -18,7 +19,7 @@ function TestThreadSettings({
   enabled: boolean;
   onSwitch: (harness: string) => void;
 }) {
-  const [harness, setHarness] = useState<"pi" | "fx">("pi");
+  const [harness, setHarness] = useState<ThreadHarness>("pi");
   const [syncEnabled, setSyncEnabled] = useState(false);
   const [threadDefaults, setThreadDefaults] = useState(() => {
     const config = loadConfig();
@@ -97,7 +98,7 @@ test("Thread settings switches harness by mouse and disappears without owner cap
     expect(setup.captureCharFrame()).toContain("fx");
     await setup.mockMouse.click(row.column, row.row);
     await settle(setup);
-    expect(changes).toEqual(["fx", "pi"]);
+    expect(changes).toEqual(["fx", "kundi"]);
   } finally {
     setup.renderer.destroy();
   }

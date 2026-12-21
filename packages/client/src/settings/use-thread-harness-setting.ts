@@ -1,6 +1,11 @@
 import { useRef, useEffect } from "react";
 import { DaemonClient } from "@cueloop/daemon/client";
-import type { ThreadAgentState, Thread } from "@cueloop/schema";
+import {
+  isThreadHarness,
+  type ThreadHarness,
+  type ThreadAgentState,
+  type Thread,
+} from "@cueloop/schema";
 import type { ThreadAgentClient } from "../thread/use-thread-agent";
 import { persistThreadHarness } from "./config";
 
@@ -10,10 +15,10 @@ interface ThreadHarnessSettingOptions {
   enabled: boolean;
   owner: boolean;
   state?: ThreadAgentState;
-  preferred: "pi" | "fx";
+  preferred: ThreadHarness;
   client?: ThreadAgentClient;
   onState: (state: ThreadAgentState) => void;
-  onPreferred: (harness: "pi" | "fx") => void;
+  onPreferred: (harness: ThreadHarness) => void;
   onError: (message: string) => void;
 }
 
@@ -36,8 +41,8 @@ export function useThreadHarnessSetting(options: ThreadHarnessSettingOptions) {
 
   return {
     enabled: options.enabled && options.owner,
-    harness: selected === "fx" ? ("fx" as const) : ("pi" as const),
-    switchHarness(harness: "pi" | "fx") {
+    harness: isThreadHarness(selected) ? selected : options.preferred,
+    switchHarness(harness: ThreadHarness) {
       const request = latest.current;
       const requestedId = request.thread?.id;
 

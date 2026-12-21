@@ -17,6 +17,9 @@ await thread.prompt("Revise the plan using my feedback.");
 ```
 
 Enable `thread_agent = true` under `[experimental]` in `config.toml` and start the Cueloop CLI daemon before running agent examples.
+Kundi runs new Threads by default.
+Sign in with Kundi and select a model from its configured provider.
+Kundi keeps its own session history after you delete a Cueloop Thread.
 The examples send real prompts.
 Use a model offered by the configured harness or omit `model` to use its default.
 The daemon saves the Thread before it selects a model.
@@ -48,3 +51,24 @@ Both accept the `agent` role for review access.
 Use `cueloopLayer` for the default Effect owner or `Cueloop.layer({ home, autostart: false })` to select a running daemon.
 In Effect, use `yield*` for asynchronous operations.
 Joining by ID is synchronous in both interfaces.
+
+## Sync a Thread
+
+The owner can transfer a local Thread to a [configured sync workspace](../daemon/SDK.md#workspace-authority).
+Enable `sync = true` under `[experimental]` and set the authentication token in the daemon environment.
+
+```ts
+await thread.sync({
+  authorityURL,
+  cacheURL,
+  workspaceIdentifier,
+  actorIdentifier,
+  authenticationTokenEnvironment: "CUELOOP_SYNC_TOKEN",
+});
+```
+
+With Effect, use `yield* thread.sync(connection)`.
+The workspace controls writes after import.
+The daemon keeps a local copy for reads and subscriptions.
+Disabling sync leaves this copy read-only.
+Joining a Thread by ID still requires a local daemon that knows the Thread.
