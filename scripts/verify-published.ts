@@ -157,38 +157,63 @@ for (const name of new Set(names)) {
 }
 
 // 2. the dist-tag users are told to install must resolve to this release
-if (problems.length === 0) {
+for (const name of ["cueloop", "@cueloop/sdk"]) {
+  if (problems.length) break;
+
   const problem = await settle(async () => {
     // the dedicated dist-tags endpoint reflects a retag sooner than the full doc
-    const response = await fresh("https://registry.npmjs.org/-/package/cueloop/dist-tags");
+    const response = await fresh(
+      `https://registry.npmjs.org/-/package/${encodeURIComponent(name)}/dist-tags`,
+    );
     const tags: Record<string, string> = response.ok ? await response.json() : {};
     const tagged = tags[tag];
 
     return tagged === version
       ? null
-      : `the "${tag}" dist-tag points at ${tagged ?? "nothing"}, not ${version} - "npm i cueloop@${tag}" would serve the wrong build`;
+      : `the "${tag}" dist-tag points at ${tagged ?? "nothing"}, not ${version} - "npm i ${name}@${tag}" would serve the wrong build`;
   });
 
   if (problem) problems.push(problem);
 }
 
-// 3. the CLI must install from the registry, by tag, and run
+// 3. install by the tags in the documentation and run the public entry points
 if (problems.length === 0) {
   const work = mkdtempSync(join(tmpdir(), "cueloop-verify-"));
 
   try {
     Bun.spawnSync(["npm", "init", "-y"], { cwd: work });
-    // install by TAG: that is the command the docs give a stranger
     const install = Bun.spawnSync(
-      ["npm", "install", `cueloop@${tag}`, "--no-audit", "--no-fund", "--prefer-online"],
+      [
+        "npm",
+        "install",
+        `cueloop@${tag}`,
+        `@cueloop/sdk@${tag}`,
+        "--no-audit",
+        "--no-fund",
+        "--prefer-online",
+      ],
       { cwd: work },
     );
 
     if (install.exitCode !== 0) {
       problems.push(
-        `cueloop@${tag} does not install: ${install.stderr.toString().trim().split("\n").slice(-3).join(" ")}`,
+        `Cueloop CLI and SDK installation failed for ${tag}: ${install.stderr.toString().trim().split("\n").slice(-3).join(" ")}`,
       );
     } else {
+      const probe = `
+        import { createCueloop, Cueloop, cueloopLayer } from "@cueloop/sdk";
+
+        if (typeof createCueloop !== "function" || !Cueloop || !cueloopLayer)
+          throw new Error("Missing Promise or Effect exports");
+      `;
+      const sdk = Bun.spawnSync([process.execPath, "-e", probe], { cwd: work });
+
+      if (sdk.exitCode !== 0) {
+        problems.push(
+          `The installed SDK failed to load: ${sdk.stderr.toString().trim().slice(0, 200)}`,
+        );
+      }
+
       const entry = join(work, "node_modules", "cueloop", "src", "main.ts");
       const run = Bun.spawnSync([process.execPath, "run", entry, "help"], { cwd: work });
       const out = run.stdout.toString();
@@ -238,4 +263,6 @@ if (problems.length) {
   process.exit(1);
 }
 
-console.log(`verified: ${version} (tag ${tag}) is on the registry and the CLI installs and runs`);
+console.log(
+  `verified: ${version} (tag ${tag}) is on the registry and the CLI, SDK and pi extension load`,
+);
