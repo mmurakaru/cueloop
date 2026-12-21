@@ -206,11 +206,13 @@ if (problems.length === 0) {
         if (typeof createCueloop !== "function" || !Cueloop || !cueloopLayer)
           throw new Error("Missing Promise or Effect exports");
       `;
-      const sdk = Bun.spawnSync([process.execPath, "-e", probe], { cwd: work });
+      const publishedPackageLoadResult = Bun.spawnSync([process.execPath, "-e", probe], {
+        cwd: work,
+      });
 
-      if (sdk.exitCode !== 0) {
+      if (publishedPackageLoadResult.exitCode !== 0) {
         problems.push(
-          `The installed SDK failed to load: ${sdk.stderr.toString().trim().slice(0, 200)}`,
+          `The installed SDK failed to load: ${publishedPackageLoadResult.stderr.toString().trim().slice(0, 200)}`,
         );
       }
 
