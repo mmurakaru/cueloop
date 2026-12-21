@@ -65,7 +65,22 @@ describe("createCodexDeliveryService", () => {
       await client.sessionSendMessage(opened.threadId, "approved", "Delayed response.");
       const deadline = Date.now() + 3000;
 
-      while (!existsSync(join(home, "messages.txt")) && Date.now() < deadline) await Bun.sleep(20);
+      while (true) {
+        const pending = await runHarnessBridge(
+          { operation: "pending", harness: "codex", harnessSessionId: "codex-session-1" },
+          home,
+        );
+
+        if (pending.operation !== "pending") throw new Error("expected pending response");
+
+        if (pending.deliveries.length === 0) break;
+
+        if (Date.now() >= deadline)
+          throw new Error("Timed out waiting for delivery acknowledgment");
+
+        await Bun.sleep(20);
+      }
+
       expect(readFileSync(join(home, "messages.txt"), "utf8")).toContain("Delayed response.");
     } finally {
       service.stop();
