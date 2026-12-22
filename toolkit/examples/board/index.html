@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cueloop</title>
+    <style><!--styles--></style>
+  </head>
+  <body>
+    <form id="login" class="panel">
+      <strong class="brand">Cueloop</strong>
+      <h1>Open your workspace</h1>
+      <p>Get the owner key from the host, or use an invitation link to join a chat.</p>
+      <code>docker compose exec workspace cueloop workspace key</code>
+      <input
+        id="key"
+        type="password"
+        aria-label="Owner key"
+        placeholder="Owner key"
+        required
+        autocomplete="current-password"
+      />
+      <button class="primary">Open workspace</button>
+    </form>
+    <div id="workspace" hidden>
+      <button id="backdrop" aria-label="Close sessions"></button>
+      <aside>
+        <strong class="brand">Cueloop</strong>
+        <button id="create" data-icon="new">New chat</button>
+        <input
+          type="search"
+          id="search"
+          aria-label="Search sessions"
+          placeholder="Search sessions"
+        />
+        <h2>Sessions</h2>
+        <nav aria-label="Sessions"></nav>
+        <button id="settings" data-icon="settings">Settings</button>
+      </aside>
+      <section id="unavailable" hidden>
+        <h1>No shared items</h1>
+        <p>Ask the owner for a new invitation.</p>
+        <button id="leave">Sign out</button>
+      </section>
+      <main>
+        <header>
+          <button id="menu" data-icon="menu" aria-label="Toggle sessions"></button>
+          <h1 id="title"></h1>
+          <button id="share" data-icon="share">Share</button>
+        </header>
+        <section id="chat" aria-label="Chat">
+          <div id="empty">
+            <strong class="brand"></strong>
+            <h1>What are we working on?</h1>
+            <p>Send a message or start a board with your team.</p>
+            <button id="start" data-icon="board">Create a board</button>
+          </div>
+          <div id="messages" role="log"></div>
+        </section>
+        <form id="composer">
+          <textarea
+            id="draft"
+            maxlength="64000"
+            aria-label="Message"
+            rows="2"
+            placeholder="Write a message…"
+          ></textarea>
+          <footer>
+            <button type="button" id="attach" data-icon="board">New board</button>
+            <button
+              class="primary"
+              data-icon="send"
+              aria-label="Send message"
+              id="send"
+              disabled
+            ></button>
+          </footer>
+        </form>
+      </main>
+      <section id="board" hidden aria-label="Board">
+        <header>
+          <button id="boardMenu" data-icon="menu" aria-label="Toggle sessions"></button>
+          <button id="close" data-icon="back" aria-label="Back to chat"></button>
+          <h1 id="boardTitle"></h1>
+          <button id="shareBoard" data-icon="share">Share</button>
+        </header>
+        <form id="add">
+          <input
+            id="card"
+            placeholder="Add a card…"
+            aria-label="Card title"
+            maxlength="160"
+            required
+          /><button class="primary" data-icon="plus" aria-label="Add card"></button>
+        </form>
+        <div id="cards"></div>
+      </section>
+    </div>
+    <dialog id="prompt">
+      <form id="nameForm">
+        <h1 id="question"></h1>
+        <input id="name" required aria-label="Title" maxlength="160" placeholder="Title" />
+        <footer>
+          <button type="button" data-dismiss>Cancel</button><button class="primary">Create</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog id="preferences">
+      <h1>Settings</h1>
+      <label
+        >Appearance<select id="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select></label
+      >
+      <footer>
+        <button id="logout">Sign out</button><button data-dismiss class="primary">Done</button>
+      </footer>
+    </dialog>
+    <dialog id="invitation">
+      <h1 id="inviteTitle"></h1>
+      <p>
+        Anyone with this single-use link can edit this item. The link expires in 24 hours. Other
+        items require separate invitations.
+      </p>
+      <input id="link" readonly aria-label="Invitation link" />
+      <footer>
+        <button data-dismiss>Done</button><button id="copy" class="primary">Copy link</button>
+      </footer>
+    </dialog>
+    <output id="notice" hidden></output>
+    <script type="module">
+      <!--client-->
+    </script>
+  </body>
+</html>

@@ -26,3 +26,7 @@ packages/pi/skills/
 # Isolated development sessions and local worktrees.
 .cueloop-dev/
 .worktrees/
+
+/architecture
+
+/toolkit/.env*
