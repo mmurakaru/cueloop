@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { deploymentChecks } from "../../scripts/verify-deployment";
 import config from "../../astro.config.mjs";
 
 const siteRoot = fileURLToPath(new URL("../..", import.meta.url));
@@ -23,6 +24,16 @@ describe("site render settings", () => {
       throw new Error(await new Response(build.stderr).text());
     }
   }, 30000);
+
+  for (const check of deploymentChecks) {
+    const { path, expectedStatus, contentType, bodyIncludes } = check;
+
+    if (expectedStatus !== 200 || contentType !== "text/html" || !bodyIncludes) continue;
+
+    test(`the built page at ${path} contains the text checked after deployment`, () => {
+      expect(readBuiltFile(join(path, "index.html"))).toContain(bodyIncludes);
+    });
+  }
 
   test("keeps literal dashes and inline spaces in the built site", () => {
     const installPage = readBuiltFile("docs/install/index.html");
