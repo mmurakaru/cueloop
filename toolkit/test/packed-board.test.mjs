@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { execFile, spawn } from "node:child_process";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -24,6 +25,7 @@ test("a clean install opens a board and preserves a card across host restarts", 
   await execute("npm", ["install", "--no-audit", "--no-fund", "--prefer-offline", "./" + archive], {
     cwd: project,
   });
+  await verifyInstallation(project);
   await cp(
     join(project, "node_modules/@90percent/cueloop/examples/board"),
     join(project, "board"),
@@ -118,6 +120,57 @@ test("a clean install opens a board and preserves a card across host restarts", 
 
   await verifyPublication(previewHost, createServer, createCueloop);
 });
+
+async function verifyInstallation(project) {
+  const installation = join(project, "node_modules/@90percent/cueloop");
+  const metadata = JSON.parse(await readFile(join(installation, "package.json"), "utf8"));
+  const executable = join(project, "node_modules/.bin/cueloop");
+  const options = {
+    cwd: project,
+    env: { PATH: process.env.PATH, CUELOOP_HOME: join(project, "workspace"), PORT: "0" },
+    timeout: 15000,
+  };
+
+  assert.equal(metadata.name, "@90percent/cueloop");
+  assert.deepEqual(Object.keys(metadata.bin), ["cueloop"]);
+  assert.deepEqual(Object.keys(metadata.exports).toSorted(), [
+    ".",
+    "./kundi",
+    "./server",
+    "./sync",
+  ]);
+  assert.deepEqual(metadata.publishConfig, { access: "public", tag: "alpha" });
+  for (const script of ["preinstall", "install", "postinstall", "prepare"]) {
+    assert.equal(metadata.scripts?.[script], undefined);
+  }
+  const version = await execute(executable, ["--version"], options);
+
+  assert.equal(version.stdout.trim(), metadata.version);
+  const workspace = spawn(executable, ["workspace"], {
+    ...options,
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const closed = once(workspace, "close");
+
+  try {
+    const lines = createInterface({ input: workspace.stdout });
+    const { value } = await lines[Symbol.asyncIterator]().next();
+
+    assert.match(value, /^Workspace ready at /);
+    const response = await fetch(value.slice("Workspace ready at ".length), {
+      signal: AbortSignal.timeout(5000),
+    });
+
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /<title>.*cueloop/i);
+    const methods = await execute(executable, ["api", "list", "--json"], options);
+
+    assert.ok(JSON.parse(methods.stdout).some((method) => method.name === "board.addCard"));
+  } finally {
+    workspace.kill();
+    await closed;
+  }
+}
 
 async function verifySharedSession(owner, sessionId, connect) {
   const session = owner.sessions.get(sessionId);
