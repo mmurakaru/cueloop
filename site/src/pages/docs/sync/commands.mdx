@@ -9,13 +9,13 @@ next: { title: "Operations and recovery", href: "/docs/sync/recovery/" }
 
 ## Document methods
 
-| Method | Result |
-| --- | --- |
+| Method                                 | Result                                            |
+| -------------------------------------- | ------------------------------------------------- |
 | `edit({ index, deleteCount, insert })` | Apply an edit and return the update and snapshot. |
-| `replace(text)` | Compute and apply the changed range. |
-| `receive(state)` | Merge another snapshot into this document. |
-| `updateSince(state)` | Encode the changes missing from another snapshot. |
-| `close()` | Release the document. |
+| `replace(text)`                        | Compute and apply the changed range.              |
+| `receive(state)`                       | Merge another snapshot into this document.        |
+| `updateSince(state)`                   | Encode the changes missing from another snapshot. |
+| `close()`                              | Release the document.                             |
 
 ## Positions
 

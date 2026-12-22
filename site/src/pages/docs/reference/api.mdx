@@ -23,7 +23,7 @@ const board = await client.actors.create("board", {
   sessionId: chat.id,
   initial: { title: "Release checklist" },
 });
-const stop = await board.subscribe(snapshot => console.log(snapshot.state));
+const stop = await board.subscribe((snapshot) => console.log(snapshot.state));
 try {
   await board.call("addCard", { title: "Check invitations" });
 } finally {
