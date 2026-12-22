@@ -1,29 +1,20 @@
 ---
 layout: ../../../layouts/DocsLayout.astro
-title: Security and privacy
+title: "Security and privacy"
 eyebrow: Docs · Reference
-lede: Shared Threads are encrypted, expire automatically, and require their share ID.
-prev: { title: "Keyboard and mouse", href: "/docs/reference/keyboard/" }
+lede: "Limit what a person or agent can read and change."
+prev: { title: "Public API", href: "/docs/reference/api/" }
 next: { title: "Performance", href: "/docs/reference/performance/" }
 ---
 
-## Share IDs
+## Invitations
 
-Each SSH command contains a random share ID. There is no public list of shared
-Threads. Anyone with the command can open the share, so handle it like a private
-link.
+Keep the owner key private. Send a separate single-use link to each person. Check the attached boards before creating a link. Revoke access on each shared actor when someone leaves. Revocation stops future access. A recipient can retain data already delivered.
 
-## Encryption
+## Agent execution
 
-cueloop encrypts a shared Thread with AES-256-GCM before storing it. The stored
-copy contains ciphertext, not readable plan text or comments.
+Treat the agent host as a trusted process. Check the command and working directory before approving a shell request. Board preview code runs in a separate interpreter without host tools. A grant to publish applies to a particular board revision.
 
-## Expiration and limits
+## Storage
 
-A shared Thread expires 30 days after its last update. Size limits prevent one
-share from growing without bound.
-
-## Collaborator access
-
-A collaborator can read and comment on the Thread named by the share ID. They
-cannot list other Threads or send a Message to your agent.
+Restrict access to the data directory and its backups. Use HTTPS for remote connections. Check the data policies of your configured model provider before sending private material.

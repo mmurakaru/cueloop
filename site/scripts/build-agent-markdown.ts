@@ -15,33 +15,16 @@ interface MarkdownPage {
 const standalonePages: MarkdownPage[] = [
   {
     route: "",
-    markdown: `# plan, diff & review.
+    markdown: `# cueloop
 
-cueloop opens coding-agent work in your terminal. Comment on exact text and send a clear Message back to the same agent conversation.
-
-## Install
-
-\`\`\`bash
-curl -fsSL https://cueloop.dev/install.sh | sh
-\`\`\`
-
-## What you can review
-
-- Plans and agent replies
-- Working-tree diffs
-- Component design documents
-- Pull requests
-
-Read the [cueloop documentation](https://www.cueloop.dev/docs/index.md) to connect Claude Code, Codex, or pi.
+Cueloop is a multiplayer agent toolkit for building malleable software. Build with the [SDK](https://www.cueloop.dev/docs/reference/api/index.md) or [run the demo](https://www.cueloop.dev/docs/install/index.md).
 `,
   },
   {
     route: "about",
     markdown: `# About cueloop
 
-cueloop is an open-source review surface for developers who work with coding agents in a terminal. It keeps the work, comments, Messages, and revisions in one Thread.
-
-Use cueloop when an agent should pause for a human review of a plan, reply, diff, prototype, or pull request. The source and issue tracker are available at https://github.com/mmurakaru/cueloop.
+Cueloop is an open-source toolkit for building shared applications with people and agents. The server stores actor state and checks permissions.
 `,
   },
   {
@@ -55,9 +38,9 @@ Read the [documentation](https://www.cueloop.dev/docs/index.md) for setup and us
     route: "privacy",
     markdown: `# Privacy
 
-cueloop runs locally by default. Plans, diffs, comments, and code stay on your machine unless you share a Thread.
+Your workspace host stores sessions, boards and grants. Agent prompts can send content to your configured model provider.
 
-Shared Threads pass through the hosted SSH gateway. They are encrypted before storage and expire after 30 days without an update. cueloop does not sell data, run advertising, or use third-party trackers.
+Terminal review shares pass through the hosted SSH gateway. They are encrypted before storage and expire after 30 days without an update. cueloop does not sell data, run advertising, or use third-party trackers.
 
 Email [hello@cueloop.dev](mailto:hello@cueloop.dev) with privacy questions.
 `,

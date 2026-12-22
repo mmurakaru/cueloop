@@ -19,18 +19,18 @@ export const docsNav: NavGroup[] = [
   {
     title: "Use cueloop",
     items: [
-      { title: "Review agent work", href: "/docs/concepts/plan-diff-review/" },
-      { title: "Review diffs", href: "/docs/concepts/diffs/" },
-      { title: "Prototypes", href: "/docs/concepts/html-prototypes/" },
-      { title: "Share a Thread", href: "/docs/sharing/" },
+      { title: "Sessions and boards", href: "/docs/concepts/plan-diff-review/" },
+      { title: "Live edits", href: "/docs/concepts/diffs/" },
+      { title: "Preview and publish", href: "/docs/concepts/html-prototypes/" },
+      { title: "Share a session", href: "/docs/sharing/" },
       { title: "Connect coding agents", href: "/docs/agents/" },
     ],
   },
   {
     title: "Understand cueloop",
     items: [
-      { title: "Threads", href: "/docs/concepts/thread/" },
-      { title: "Comments", href: "/docs/concepts/comments/" },
+      { title: "Actors and principals", href: "/docs/concepts/thread/" },
+      { title: "Messages", href: "/docs/concepts/comments/" },
       { title: "History", href: "/docs/concepts/history/" },
     ],
   },
@@ -38,9 +38,9 @@ export const docsNav: NavGroup[] = [
     title: "Sync",
     items: [
       { title: "Sync overview", href: "/docs/sync/" },
-      { title: "Quickstart", href: "/docs/sync/quickstart/" },
+      { title: "Sync quickstart", href: "/docs/sync/quickstart/" },
       { title: "Build an application", href: "/docs/sync/applications/" },
-      { title: "Commands", href: "/docs/sync/commands/" },
+      { title: "Text operations", href: "/docs/sync/commands/" },
       { title: "Operations and recovery", href: "/docs/sync/recovery/" },
       { title: "Deploy and observe", href: "/docs/sync/deployment/" },
     ],
@@ -50,8 +50,8 @@ export const docsNav: NavGroup[] = [
     items: [
       { title: "Commands", href: "/docs/reference/commands/" },
       { title: "Configuration", href: "/docs/reference/configuration/" },
-      { title: "VCS extensions", href: "/docs/reference/vcs-extensions/" },
-      { title: "Extensions", href: "/docs/reference/extensions/" },
+      { title: "MCP tools and events", href: "/docs/reference/vcs-extensions/" },
+      { title: "Custom actors", href: "/docs/reference/extensions/" },
       { title: "Keyboard and mouse", href: "/docs/reference/keyboard/" },
       { title: "Public API", href: "/docs/reference/api/" },
       { title: "Security and privacy", href: "/docs/sharing/security/" },

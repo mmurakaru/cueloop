@@ -30,7 +30,9 @@ describe("site render settings", () => {
 
     expect(installPage).toContain("cueloop --version");
     expect(installPage).not.toContain("cueloop \u2013version");
-    expect(homePage).toContain('plan, diff <span class="amp">&amp;</span> review.');
+    expect(homePage.match(/<h1[^>]*>([^<]*)<\/h1>/)?.[1]?.trim()).toBe(
+      "multiplayer agent toolkit for building malleable software.",
+    );
   });
 
   test("the configured markdown processor leaves punctuation literal", async () => {

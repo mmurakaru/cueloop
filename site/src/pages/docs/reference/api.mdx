@@ -1,48 +1,38 @@
 ---
 layout: ../../../layouts/DocsLayout.astro
-title: Public API
+title: "Public API"
 eyebrow: Docs · Reference
-lede: Read cueloop product metadata, capabilities, and service health as JSON.
+lede: "Connect a client to the workspace and read live snapshots."
 prev: { title: "Keyboard and mouse", href: "/docs/reference/keyboard/" }
 next: { title: "Security and privacy", href: "/docs/sharing/security/" }
 ---
 
-The public API is read-only. Use it to discover cueloop from an agent or a
-developer tool. Use the CLI and coding-agent integrations for review work.
+## Workspace SDK
 
-## OpenAPI
+Run this example on a trusted host with the owner credential for `cueloop workspace`. The workspace registers the board actor. Creating a session and a board requires owner access. Keep the owner credential out of browser code. Use Node.js with the [local package installed](/docs/install/) and the [connection variables](/docs/reference/configuration/) set.
 
-The OpenAPI 3.1 description is available at:
+```js
+import { createCueloop } from "@90percent/cueloop";
 
-```text
-https://www.cueloop.dev/openapi.json
-```
-
-Each operation has a unique operation ID, description, typed response, and no
-authentication requirement.
-
-## Endpoints
-
-| Endpoint                   | Returns                                               |
-| -------------------------- | ----------------------------------------------------- |
-| `GET /api/v1`              | links to every public resource                        |
-| `GET /api/v1/product`      | product, docs, repository, and CLI links              |
-| `GET /api/v1/capabilities` | workflows, actions, integrations, and sharing support |
-| `GET /api/v1/health`       | API status and version                                |
-
-## Errors
-
-API errors use `application/problem+json`. The body includes a stable `code`, a
-plain-language `detail`, and a `resolution` link.
-
-```json
-{
-  "type": "https://www.cueloop.dev/docs/reference/api/#errors",
-  "title": "API route not found",
-  "status": 404,
-  "detail": "No public cueloop API operation exists at /api/v1/missing.",
-  "code": "api_route_not_found",
-  "resolution": "Read https://www.cueloop.dev/openapi.json for supported operations.",
-  "instance": "/api/v1/missing"
+using client = await createCueloop({
+  url: process.env.CUELOOP_URL,
+  token: process.env.CUELOOP_TOKEN,
+});
+const chat = await client.sessions.create({ title: "Launch" });
+const board = await client.actors.create("board", {
+  sessionId: chat.id,
+  initial: { title: "Release checklist" },
+});
+const stop = await board.subscribe(snapshot => console.log(snapshot.state));
+try {
+  await board.call("addCard", { title: "Check invitations" });
+} finally {
+  stop();
 }
 ```
+
+Use `client.api.list(board.id)` to discover available methods and `client.api.describe("board.addCard")` for a contract. The host checks access on each call.
+
+## Website API
+
+The [OpenAPI document](/openapi.json) describes public product metadata. Workspace clients connect to your host. Keep workspace credentials off the public site.
