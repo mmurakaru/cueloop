@@ -10,28 +10,29 @@ function readSiteFile(path: string): string {
 }
 
 test("keeps the landing page hero headline stable", () => {
-  expect(readSiteFile("pages/index.astro")).toContain(
-    'plan, diff <span class="amp">&amp;</span> review.',
-  );
+  expect(
+    readSiteFile("pages/index.astro")
+      .match(/<h1[^>]*>([^<]*)<\/h1>/)?.[1]
+      ?.trim(),
+  ).toBe("multiplayer agent toolkit for building malleable software.");
 });
 
-test("uses Comments as the public docs term", () => {
+test("links to the chat guide", () => {
   const navigation = docsNav.flatMap((group) => group.items);
 
-  expect(navigation).toContainEqual({ title: "Comments", href: "/docs/concepts/comments/" });
+  expect(navigation).toContainEqual({ title: "Messages", href: "/docs/concepts/comments/" });
   expect(navigation.some((item) => item.title === "Annotations")).toBeFalse();
-  expect(readSiteFile("pages/docs/concepts/comments.mdx")).toContain("A comment is feedback");
+  expect(readSiteFile("pages/docs/concepts/comments.mdx")).toContain("Send a message");
 });
 
-test("keeps Cloudflare email protection out of the SSH copy surface", () => {
+test("keeps contact addresses readable and documents sharing", () => {
   const escape = readSiteFile("components/EmailObfuscationEscape.astro");
   const sharing = readSiteFile("pages/docs/sharing/index.mdx");
   const contact = readSiteFile("pages/contact.astro");
   const privacy = readSiteFile("pages/privacy.astro");
 
   expect(escape).toBe("<!--email_off--><slot /><!--/email_off-->\n");
-  expect(sharing).toContain("<EmailObfuscationEscape>");
-  expect(sharing).toContain("ssh p_7f3k9x2q@cueloop.dev");
+  expect(sharing).toContain("single-use");
   expect(contact).toContain('<EmailObfuscationEscape><a href="mailto:hello@cueloop.dev"');
   expect(privacy).toContain('<EmailObfuscationEscape><a href="mailto:hello@cueloop.dev"');
 });

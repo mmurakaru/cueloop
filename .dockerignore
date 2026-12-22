@@ -1,0 +1,8 @@
+architecture
+.git
+.claude
+.worktrees
+.cueloop-dev
+**/node_modules
+**/dist
+**/.env*

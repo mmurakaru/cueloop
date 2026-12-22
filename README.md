@@ -4,96 +4,58 @@
   </a>
 </p>
 <p align="center">
-  <a href="https://www.npmjs.com/package/cueloop"><img alt="npm" src="https://img.shields.io/npm/v/cueloop/alpha?label=npm%40alpha&style=flat-square" /></a>
   <a href="./LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" /></a>
 </p>
 
 # cueloop
 
-A multiplayer agent toolkit.
+Multiplayer agent toolkit for building malleable software.
+
+Start a conversation, create a board and invite your team. Ask an agent to add priorities while people edit cards. Inspect the proposed change or grant permission to publish it for a specific board revision. Roll back the view and keep the edits.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/cueloop-sdk-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset=".github/assets/cueloop-sdk-light.png">
-  <img src=".github/assets/cueloop-sdk-light.png" alt="Cueloop SDK with Effect. Create a Thread, prompt an agent, and request a revision with anchored feedback." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="site/public/landing/plan-dark-2480.webp">
+  <img src="site/public/landing/plan-light-2480.webp" alt="A team discusses a launch in chat beside a shared checklist grouped by priority." width="100%">
 </picture>
 
-## The primitives
+## Start a workspace
 
-- **reply**
-- **plan**
-- **diff**
-- **review**
-- **prototype**
-- **refine**
+From a checkout with Docker Compose, run these commands.
 
-## Install
-
-```bash
-curl -fsSL https://cueloop.dev/install.sh | sh
-cueloop --help
+```sh
+cd toolkit
+docker compose up --build --wait
+docker compose exec workspace cueloop workspace key
 ```
 
-[releases](https://github.com/mmurakaru/cueloop/releases) - [changelog](./packages/cli/CHANGELOG.md)
+Open [the workspace](http://127.0.0.1:4173) and paste the private owner key. Send `/board Launch checklist`, add a card and select **Preview priorities**. The built-in example runs locally. To invite a teammate, use **Share** and include the board. A remote teammate needs a reachable HTTPS address with WebSocket support.
 
-## Harness installation
+Run `docker compose down` from the same directory to stop the workspace. The named volumes retain workspace data and agent credentials.
 
-### Claude Code
+## Build a client
 
-This plugin uses the experimental Claude Mod feature:
+The [toolkit guide](toolkit/README.md) covers Node.js, Docker, the CLI, MCP, agent setup and the [board example](toolkit/examples/board/). To build the package from the repository root, use Node.js 24.12 or later.
 
-```bash
-claude plugin marketplace add mmurakaru/cueloop
-claude plugin install cueloop@cueloop
-CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1 claude
+```sh
+cd toolkit
+npm ci
+npm test
+npm pack
 ```
 
-To update the plugin:
+Install the resulting archive in your application with `npm install /path/to/archive.tgz`. Use `npx cueloop --version` in that project to check the local command.
 
-```bash
-claude plugin marketplace update cueloop
-claude plugin update cueloop@cueloop
-```
+| Import                      | Purpose                                                      |
+| --------------------------- | ------------------------------------------------------------ |
+| `@90percent/cueloop`        | Connect a browser or Node.js client                          |
+| `@90percent/cueloop/server` | Define actors, check permissions and persist state in SQLite |
+| `@90percent/cueloop/sync`   | Synchronize collaborative text                               |
+| `@90percent/cueloop/kundi`  | Run an agent on a trusted host                               |
 
-### Codex
+## Migrate a Thread integration
 
-```bash
-codex plugin marketplace add mmurakaru/cueloop
-codex plugin add cueloop@cueloop
-```
+Keep existing Thread data and the workspace data directory separate. Create a session for each conversation you want to migrate. Send the relevant text and attach new actors through the client. Issue fresh invitations for each session. The toolkit does not import Thread files, credentials or grants automatically.
 
-To update the plugin:
-
-```bash
-codex plugin marketplace upgrade cueloop
-```
-
-### pi
-
-```bash
-pi install npm:@cueloop/pi
-```
-
-To update the extension:
-
-```bash
-pi update npm:@cueloop/pi
-```
-
-The pi package includes cueloop workflow skills. Use `/cueloop:plan`, `/cueloop:diff`, `/cueloop:pair`, `/cueloop:review`, `/cueloop:reply`, `/cueloop:prototype`, or `/cueloop:refine` inside pi.
-
-## Packages
-
-| package                                                                                        | description                                           |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| [`cueloop`](https://www.npmjs.com/package/cueloop)                                             | the CLI and TUI                                       |
-| [`@cueloop/sdk`](https://www.npmjs.com/package/@cueloop/sdk)                                   | Promise and Effect APIs for Threads and agent prompts |
-| [`@cueloop/schema`](https://www.npmjs.com/package/@cueloop/schema)                             | the Thread primitive, anchors, feedback serialization |
-| [`@cueloop/daemon`](https://www.npmjs.com/package/@cueloop/daemon)                             | the session daemon and its client                     |
-| [`@cueloop/client`](https://www.npmjs.com/package/@cueloop/client)                             | the review UI                                         |
-| [`@cueloop/sync`](https://www.npmjs.com/package/@cueloop/sync)                                 | general-purpose sync for terminals                    |
-| [`@cueloop/extension-api`](https://www.npmjs.com/package/@cueloop/extension-api)               | the typed extension contract                          |
-| [`@cueloop/adapters`](https://www.npmjs.com/package/@cueloop/adapters)                         | Claude Code, pi and codex adapters                    |
-| [`@cueloop/integration-obsidian`](https://www.npmjs.com/package/@cueloop/integration-obsidian) | the Obsidian vault export integration                 |
-| [`@cueloop/browser`](https://www.npmjs.com/package/@cueloop/browser)                           | sandboxed HTML rendering for prototype review         |
-| [`@cueloop/gateway`](./packages/gateway)                                                       | the SSH sharing gateway                               |
+- **Retained** - The [sharing gateway](packages/gateway/) serves existing SSH shares. Keep its credentials and storage in place.
+- **Separate installation** - The unscoped `cueloop` package, shell installer, editor plugins and `@cueloop/*` packages serve the [Thread workflow](https://github.com/mmurakaru/cueloop/blob/ac14869f819a6d845db4ffb0bcb26eec77e7d843/README.md). Both CLIs use the name `cueloop`. Use the project-local command to avoid a global command conflict.
+- **Excluded from the toolkit** - The terminal reviewer, session daemon, repository watchers, browser adapter and export integrations stay outside the workspace install. Start the workspace explicitly with `npx cueloop workspace` in the project where you installed the archive.

@@ -1,0 +1,648 @@
+import * as v from "valibot";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import { Form } from "react-aria-components";
+import {
+  Action,
+  Cards,
+  Composer,
+  Entry,
+  PaneTools,
+  SessionTree,
+  Sheet,
+  Split,
+  Working,
+  usePending,
+} from "./ui";
+import { Settings, NameDialog, ShareDialog } from "./dialogs.jsx";
+import { connect, signOut, useWorkspace } from "./connection.js";
+import { Activity } from "./runs.jsx";
+
+function Login({ onConnect }) {
+  const { run, pending, error } = usePending();
+
+  return (
+    <Form
+      id="login"
+      className="panel"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const token = new FormData(event.currentTarget).get("key").trim();
+
+        void run(async () => onConnect(await connect({ url: location.origin, token })));
+      }}
+    >
+      <strong className="brand">cueloop</strong>
+      <h1>Open your workspace</h1>
+      <p>Get the owner key from the host, or use an invitation link to join a chat.</p>
+      <code>docker compose exec workspace cueloop workspace key</code>
+      <Entry id="key" label="Owner key" secret />
+      <Action type="submit" className="primary" isDisabled={pending}>
+        Open workspace
+      </Action>
+      {error && <p role="alert">{error}</p>}
+    </Form>
+  );
+}
+
+function Transcript({ session, principal, actors, open, onPreview }) {
+  const log = useRef(null);
+  const messages = session.state.messages;
+
+  useEffect(() => {
+    if (messages.length) log.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
+  }, [messages.length]);
+
+  return (
+    <div id="messages" role="log" aria-label="Messages" ref={log}>
+      {messages.map((message) => {
+        const author = message.author;
+        const mine = author.id === principal.id && author.type === principal.type;
+        const attachment = actors.get(message.attachmentId);
+
+        return (
+          <article key={message.id}>
+            <strong>
+              {mine
+                ? "You"
+                : author.type === "agent"
+                  ? "Agent"
+                  : author.id === "owner"
+                    ? "Owner"
+                    : author.id.slice(0, 8)}
+            </strong>
+            <p>{message.body}</p>
+            {onPreview &&
+              author.type === "agent" &&
+              /<(?:!doctype html|html)\b/i.test(message.body) && (
+                <Action icon="board" onPress={() => onPreview(message)}>
+                  Open HTML preview
+                </Action>
+              )}
+            {attachment && (
+              <Action icon="board" onPress={() => open(attachment.id)}>
+                {attachment.state.title}
+              </Action>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function BoardInput({ actorId, draft, onSubmit, prompt = false }) {
+  const { run, error, pending } = usePending();
+
+  return (
+    <Form
+      className={prompt ? "boardPrompt" : "add"}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void run(async () => {
+          await onSubmit(draft.value.trim());
+          draft.onChange("");
+        });
+      }}
+    >
+      <Entry
+        id={(prompt ? "request-" : "card-") + actorId}
+        maximumLength={prompt ? 16000 : 160}
+        label={prompt ? "Board prompt" : "Card title"}
+        placeholder={prompt ? "Ask about this board…" : "Add a card…"}
+        {...draft}
+        readOnly={pending}
+      />
+      <Action
+        type="submit"
+        className="primary"
+        icon={prompt ? "send" : "plus"}
+        aria-label={prompt ? "Send board prompt" : "Add card"}
+        isDisabled={pending}
+      />
+      {error && <p role="alert">{error}</p>}
+    </Form>
+  );
+}
+
+function Artifact({ state }) {
+  if (state.mediaType !== "text/html") return <pre className="content">{state.content}</pre>;
+
+  const policy =
+    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
+
+  return (
+    <iframe
+      title={state.title}
+      sandbox=""
+      referrerPolicy="no-referrer"
+      srcDoc={
+        '<meta http-equiv="Content-Security-Policy" content="' + policy + '">' + state.content
+      }
+    />
+  );
+}
+
+function usePaneFocus() {
+  const focusPane = useRef();
+
+  useEffect(() => {
+    if (!focusPane.current) return;
+
+    const heading = document.getElementById("pane-" + focusPane.current);
+
+    if (!heading) return;
+
+    heading.focus();
+    focusPane.current = undefined;
+  });
+
+  return (id) => {
+    focusPane.current = id;
+  };
+}
+
+function composerDraft({ board, session, draft, actors }, focused) {
+  const sessionId = session?.id;
+  const target = board?.kind === "board" && focused !== sessionId ? board : session;
+  const message = draft(sessionId, target?.id);
+  const recipient = message.recipient ? actors.get(message.recipient) : target;
+
+  return { target, message, recipient };
+}
+
+function Workspace({ client, disconnect, report, drafts }) {
+  const model = useWorkspace(client, disconnect, report, drafts);
+  const { sessions, actors, boards, board, session, owner, access, ready, draft, allowed } = model;
+  const [dialog, setDialog] = useState(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const [slots, setSlots] = useState(() => {
+    try {
+      return parseLayouts(sessionStorage.panes ?? "{}");
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    sessionStorage.panes = JSON.stringify(slots);
+  }, [slots]);
+  const [maximized, maximize] = useState();
+  const [refresh, update] = useState(0);
+  const [narrow, setNarrow] = useState(matchMedia("(max-width:760px)").matches);
+  const sessionId = session?.id;
+  const items = treeItems(sessions, actors, boards);
+  const { track } = model;
+  const choices = items.find((item) => item.id === sessionId)?.boards ?? [];
+  const { bottom, right } = usePanes({ actors, board, slots, sessionId, ready, track });
+  const focused = actors.has(maximized) ? maximized : undefined;
+  const close = () => setDialog(null);
+  const focusPane = usePaneFocus();
+
+  useEffect(() => {
+    const media = matchMedia("(max-width:760px)");
+    const change = () => {
+      setNarrow(media.matches);
+      setDialog(null);
+    };
+
+    media.addEventListener("change", change);
+
+    return () => media.removeEventListener("change", change);
+  }, []);
+  function place(id, position) {
+    const next = { right: right?.id, below: bottom?.id };
+
+    for (const key of ["right", "below"]) if (next[key] === id) delete next[key];
+
+    if (position) next[position] = id;
+
+    setSlots((previous) => ({ ...previous, [sessionId]: next }));
+  }
+  function show(id) {
+    focusPane(id);
+    maximize(undefined);
+
+    return model.open(id);
+  }
+  async function open(id, position) {
+    close();
+    const parent = items.find((item) => item.boards?.some((child) => child.id === id));
+
+    if (parent) {
+      const key = parent.id;
+      const next = key === sessionId ? { right: right?.id, below: bottom?.id } : { ...slots[key] };
+      const target = position ?? (next.below === id ? "below" : "right");
+
+      if (next.right === id) delete next.right;
+
+      if (next.below === id) delete next.below;
+
+      next[target] = id;
+      setSlots((previous) => ({ ...previous, [key]: next }));
+    }
+
+    await show(id);
+  }
+  async function create(title, kind, position = "right") {
+    const created =
+      kind === "session"
+        ? await client.sessions.create({ title })
+        : await client.actors.create("board", { sessionId, initial: { title } });
+
+    if (kind === "board") place(created.id, position);
+
+    await show(created.id);
+  }
+  async function prompt(actor, text) {
+    if (!allowed(actor, "prompt")) throw new Error("Ask the owner for prompt access.");
+
+    if (actor.kind === "session") await client.sessions.get(actor.id).submit(text);
+    else await client.actors.get(actor.id).submit(text);
+
+    update((value) => value + 1);
+  }
+  const { target, message, recipient } = composerDraft(model, focused);
+
+  async function preview(sourceMessage) {
+    try {
+      const content = sourceMessage.body
+        .trim()
+        .replace(/^```html\s*/i, "")
+        .replace(/```$/, "");
+      const item = await client.actors.create("artifact", {
+        sessionId,
+        operationId: "preview-" + sourceMessage.id,
+        initial: { title: "HTML preview", mediaType: "text/html", content },
+      });
+
+      place(item.id, "right");
+      await show(item.id);
+    } catch (error) {
+      report(error);
+    }
+  }
+  async function send(text) {
+    if (text.startsWith("/board ")) await create(text.slice(7).trim(), "board");
+    else if (text.startsWith("/agent ")) await prompt(recipient, text.slice(7).trim());
+    else await client.sessions.get(sessionId).send(text);
+
+    draft(sessionId).onChange("");
+  }
+  function menu() {
+    if (narrow) setDialog("drawer");
+    else setCollapsed((value) => !value);
+  }
+  const sidebar = (
+    <aside>
+      <strong className="brand">cueloop</strong>
+      {owner && (
+        <Action id="create" icon="new" onPress={() => setDialog("session")}>
+          New chat
+        </Action>
+      )}
+      <SessionTree items={items} selected={board?.id ?? sessionId} onOpen={(id) => open(id)} />
+      <Action id="settings" icon="settings" onPress={() => setDialog("settings")}>
+        Settings
+      </Action>
+    </aside>
+  );
+
+  function split(position) {
+    const candidate = choices.find((item) => item.id !== right?.id && item.id !== bottom?.id);
+
+    if (candidate) void open(candidate.id, position);
+    else setDialog(position);
+  }
+  function header(actor) {
+    const chat = actor.kind === "session";
+    const count = access.get(actor.id)?.count;
+    const showMenu = chat || !session || focused || narrow;
+    const multiple = session && (right || bottom);
+
+    function splitAction(position, item) {
+      if (
+        !chat ||
+        item ||
+        focused ||
+        (!owner && !choices.some((choice) => choice.id !== right?.id && choice.id !== bottom?.id))
+      )
+        return;
+
+      return () => split(position);
+    }
+
+    return (
+      <header>
+        {showMenu && <Action icon="menu" aria-label="Toggle sessions" onPress={menu} />}
+        {!chat && session && narrow && (
+          <Action icon="back" aria-label="Back to chat" onPress={() => open(sessionId)} />
+        )}
+        <h1 id={"pane-" + actor.id} tabIndex={-1}>
+          {actor.state.title}
+        </h1>
+        {count !== undefined && <small>{count} online</small>}
+        {owner && (
+          <Action
+            data-share="true"
+            icon="share"
+            aria-label={"Share " + actor.state.title}
+            onPress={() => setDialog({ share: actor.id })}
+          >
+            Share
+          </Action>
+        )}
+        {!narrow && (
+          <PaneTools
+            maximized={!!focused}
+            onRight={splitAction("right", right)}
+            onBelow={splitAction("below", bottom)}
+            onMaximize={
+              multiple
+                ? () => {
+                    focusPane(actor.id);
+                    maximize(focused ? undefined : actor.id);
+                  }
+                : undefined
+            }
+            onClose={
+              !chat && session
+                ? () => {
+                    place(actor.id);
+                    void open(sessionId);
+                  }
+                : undefined
+            }
+          />
+        )}
+      </header>
+    );
+  }
+  function showPrompt(item) {
+    if (!allowed(item, "prompt")) return false;
+
+    return narrow || focused === item.id || !allowed(session, "edit") || target !== item;
+  }
+  function pane(item) {
+    const handle = client.actors.get(item.id);
+    const editable = allowed(item, "edit");
+    const change = (name, input) => handle.call(name, input).catch(report);
+
+    return (
+      <section className="pane board" key={item.id} aria-label={item.state.title}>
+        {header(item)}
+        {item.kind === "artifact" ? (
+          <Artifact state={item.state} />
+        ) : (
+          <>
+            <Activity actor={item} client={client} owner={owner} refresh={refresh} />
+            {showPrompt(item) && (
+              <BoardInput
+                actorId={item.id}
+                prompt
+                draft={draft("prompt/" + item.id)}
+                onSubmit={(text) => prompt(item, text)}
+              />
+            )}
+            {editable && (
+              <BoardInput
+                actorId={item.id}
+                draft={draft(item.id)}
+                onSubmit={(title) => handle.call("addCard", { title })}
+              />
+            )}
+            <Cards
+              cards={item.state.cards}
+              groups={item.state.release?.groups}
+              editable={editable}
+              onMove={(id, status) => change("moveCard", { id, status })}
+              onCycle={(id) => change("cyclePriority", { id })}
+            />
+          </>
+        )}
+      </section>
+    );
+  }
+  function conversation() {
+    const empty = !session.state.messages.length;
+
+    return (
+      <section aria-label="Conversation" key={sessionId} className={empty ? "pane empty" : "pane"}>
+        {header(session)}
+        <section id="chat" aria-label="Chat">
+          {empty && (
+            <div id="empty">
+              <strong className="brand" />
+              <h1>What are we working on?</h1>
+            </div>
+          )}
+          <Transcript
+            onPreview={owner ? preview : undefined}
+            session={session}
+            actors={actors}
+            principal={client.principal}
+            open={open}
+          />
+        </section>
+        <Activity actor={session} client={client} owner={owner} refresh={refresh} />
+        {allowed(session, "edit") && (
+          <Composer
+            value={message.value}
+            onChange={message.onChange}
+            recipient={message.recipient && (recipient?.state.title ?? "Unavailable")}
+            onSend={send}
+            onAttach={owner ? () => setDialog("board") : undefined}
+            promptLabel={
+              allowed(recipient, "prompt")
+                ? recipient?.kind === "board"
+                  ? "Ask about board"
+                  : "Ask agent"
+                : undefined
+            }
+          />
+        )}
+      </section>
+    );
+  }
+  function panes() {
+    if (!ready) return <Working label="Opening workspace" />;
+
+    if (!session)
+      return board ? (
+        pane(board)
+      ) : (
+        <section id="unavailable">
+          <h1>No shared items</h1>
+          <p>Ask the owner for a new invitation.</p>
+          <Action onPress={signOut}>Sign out</Action>
+        </section>
+      );
+
+    if (narrow && board) return pane(board);
+
+    const chat = conversation();
+
+    if (narrow || focused === sessionId) return chat;
+
+    if (focused && [right?.id, bottom?.id].includes(focused)) return pane(actors.get(focused));
+
+    const top = right ? <Split direction="horizontal" first={chat} second={pane(right)} /> : chat;
+
+    return bottom ? <Split direction="vertical" first={top} second={pane(bottom)} /> : top;
+  }
+
+  return (
+    <div id="workspace" className={session ? "has-session" : ""}>
+      {!narrow && !collapsed && sidebar}
+      <main className="stage" aria-label="Workspace panes">
+        {panes()}
+      </main>
+      {dialog === "drawer" && (
+        <Sheet drawer title="Sessions" onClose={close}>
+          {sidebar}
+        </Sheet>
+      )}
+      {dialog === "settings" && <Settings onClose={close} />}
+      {dialog?.share && actors.has(dialog.share) && (
+        <ShareDialog actor={actors.get(dialog.share)} client={client} onClose={close} />
+      )}
+      {["session", "board", "below", "right"].includes(dialog) && (
+        <NameDialog
+          title={dialog === "session" ? "New chat" : "New board"}
+          onCreate={(title) =>
+            dialog === "session"
+              ? create(title, "session")
+              : create(title, "board", dialog === "below" ? "below" : "right")
+          }
+          onClose={close}
+        />
+      )}
+    </div>
+  );
+}
+
+const invitation = location.pathname === "/join" && location.hash ? location.href : null;
+
+if (invitation) history.replaceState(null, "", "/");
+
+document.documentElement.style.colorScheme = ["light", "dark"].includes(localStorage.theme)
+  ? localStorage.theme
+  : "light dark";
+
+function Application() {
+  const [client, setClient] = useState();
+  const [notice, setNotice] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const drafts = useState(new Map());
+  const report = useCallback((error) => setNotice(error.message), []);
+  const disconnect = useCallback(() => {
+    setClient(undefined);
+    setAttempt((previous) => previous + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+
+    const timer = setTimeout(() => setNotice(""), 6000);
+
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    if (client) return;
+
+    const credentials =
+      !attempt && invitation
+        ? { invite: invitation }
+        : { url: location.origin, token: sessionStorage.token };
+
+    if (!credentials.token && !credentials.invite) return;
+
+    const timer = setTimeout(
+      () =>
+        connect(credentials)
+          .then(setClient)
+          .catch((error) => {
+            if (credentials.token && error.code !== "unauthorized") disconnect();
+            else {
+              if (credentials.token) sessionStorage.removeItem("token");
+
+              report(error);
+              setAttempt(0);
+            }
+          }),
+      attempt ? Math.min(10000, 500 * 2 ** (attempt - 1)) : 0,
+    );
+
+    return () => clearTimeout(timer);
+  }, [attempt, client, disconnect, report]);
+  useEffect(() => () => client?.close(), [client]);
+
+  return (
+    <>
+      {client ? (
+        <Workspace client={client} drafts={drafts} disconnect={disconnect} report={report} />
+      ) : attempt ? (
+        <Working label="Reconnecting" />
+      ) : (
+        <Login onConnect={setClient} />
+      )}
+      {notice && (
+        <output id="notice" role="alert">
+          {notice}
+        </output>
+      )}
+    </>
+  );
+}
+
+createRoot(document.getElementById("root")).render(<Application />);
+
+function treeItems(sessions, actors, boards) {
+  const items = sessions.map((item) => ({
+    id: item.id,
+    title: item.state.title,
+    boards: item.state.messages
+      .map((message) => actors.get(message.attachmentId))
+      .filter(Boolean)
+      .map((child) => ({ id: child.id, title: child.state.title })),
+  }));
+  const attached = new Set(items.flatMap((item) => item.boards.map((child) => child.id)));
+
+  for (const item of boards)
+    if (!attached.has(item.id)) items.push({ id: item.id, title: item.state.title });
+
+  return items;
+}
+
+function usePanes({ actors, board, slots, sessionId, ready, track }) {
+  function attachment(id) {
+    const actor = actors.get(id);
+
+    if (
+      actor &&
+      ["board", "artifact"].includes(actor.kind) &&
+      actors.get(sessionId)?.state.messages.some((message) => message.attachmentId === id)
+    )
+      return actor;
+  }
+  const bottom = attachment(slots[sessionId]?.below);
+  const right = board && board.id !== bottom?.id ? board : attachment(slots[sessionId]?.right);
+
+  useEffect(() => {
+    if (!ready) return;
+
+    const ids = [right?.id, bottom?.id].filter((id) => id && id !== board?.id);
+
+    if (!ids.length) return;
+
+    return track(ids);
+  }, [ready, right?.id, bottom?.id, board?.id, track]);
+
+  return { bottom, right };
+}
+
+function parseLayouts(value) {
+  const slot = v.strictObject({ right: v.optional(v.string()), below: v.optional(v.string()) });
+
+  return v.parse(v.pipe(v.string(), v.parseJson(), v.record(v.string(), slot)), value);
+}

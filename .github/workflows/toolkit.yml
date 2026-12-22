@@ -1,0 +1,27 @@
+name: Toolkit
+on:
+  pull_request:
+    paths: ["toolkit/**", ".github/workflows/toolkit.yml"]
+  push:
+    branches: [main]
+    paths: ["toolkit/**", ".github/workflows/toolkit.yml"]
+permissions:
+  contents: read
+jobs:
+  packed-install:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: toolkit
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run check-ui
+      - run: npm run build-storybook
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run test-ui
+      - run: docker compose build

@@ -17,8 +17,8 @@ interface Props {
 }
 
 const {
-  title = "cueloop - a terminal-first review surface for coding agents",
-  description = "Review plans, replies, diffs, prototypes, and pull requests from your terminal, then send a clear Message back to your coding agent.",
+  title = "Cueloop is a multiplayer agent toolkit for building malleable software.",
+  description = "Build a shared workspace with live sessions, programmable actors and scoped agent permissions.",
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -38,7 +38,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content="https://www.cueloop.dev/landing/plan-dark-1240.webp" />
-    <meta property="og:image:alt" content="A cueloop plan review in a terminal" />
+    <meta property="og:image:alt" content="Five people sharing a board in cueloop" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://www.cueloop.dev/landing/plan-dark-1240.webp" />
     <script type="application/ld+json" set:html={JSON.stringify(cueloopIdentityGraph)}></script>
@@ -74,14 +74,14 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   <body>
     <div class="ticker" aria-hidden="true">
       <div class="ticker__track">
-        <span>ssh &lt;id&gt;@cueloop.dev - share a plan in a teammate's terminal</span>
-        <span>cueloop plan - open the latest plan your agent proposed</span>
-        <span>cueloop diff - review the working tree</span>
-        <span>cueloop review - pull a pull request into the terminal</span>
-        <span>ssh &lt;id&gt;@cueloop.dev - share a plan in a teammate's terminal</span>
-        <span>cueloop plan - open the latest plan your agent proposed</span>
-        <span>cueloop diff - review the working tree</span>
-        <span>cueloop review - pull a pull request into the terminal</span>
+        <span>cueloop workspace - start a shared workspace</span>
+        <span>cueloop api list - discover available methods</span>
+        <span>cueloop api describe actor.get - inspect a method</span>
+        <span>cueloop mcp - connect an agent</span>
+        <span>cueloop workspace - start a shared workspace</span>
+        <span>cueloop api list - discover available methods</span>
+        <span>cueloop api describe actor.get - inspect a method</span>
+        <span>cueloop mcp - connect an agent</span>
       </div>
     </div>
     <header class="site-header">
@@ -122,8 +122,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
             <Logo size={20} uid="ftr" class="wordmark__logo" />cueloop
           </a>
           <p class="site-footer__tag">
-            Review agent work in your terminal. Add comments and send the
-            Message back.
+            Cueloop is a multiplayer agent toolkit for building malleable software.
           </p>
         </div>
         <div class="site-footer__cols">
@@ -131,8 +130,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
             <h3>Docs</h3>
             <a href="/docs/">Overview</a>
             <a href="/docs/install/">Install</a>
-            <a href="/docs/concepts/thread/">Threads</a>
-            <a href="/docs/sharing/">Share a Thread</a>
+            <a href="/docs/concepts/thread/">Actors</a>
+            <a href="/docs/sharing/">Share a session</a>
             <a href="/docs/sync/">Sync</a>
           </div>
           <div class="footer-col">

@@ -1,39 +1,23 @@
 ---
 layout: ../../../layouts/DocsLayout.astro
-title: History
+title: "History"
 eyebrow: Docs · Understand cueloop
-lede: Return to a checkpoint, explore another branch, or fork a Thread without losing work.
-prev: { title: "Comments", href: "/docs/concepts/comments/" }
-next: { title: "Commands", href: "/docs/reference/commands/" }
+lede: "Read older snapshots and resume a stream of changes."
+prev: { title: "Messages", href: "/docs/concepts/comments/" }
+next: { title: "Sync overview", href: "/docs/sync/" }
 ---
 
-The Tree view shows the revisions, comments, edits, and Messages in a Thread.
-Use it when you need to return to earlier work or explore another direction.
+## Revisions and sequences
 
-## Checkpoints
+A revision identifies one saved state of an actor. A sequence identifies a committed change in the host event log. Use a revision to request a snapshot and a sequence to ask for later events.
 
-A checkpoint names the current point in the Thread. Add one before a risky
-rewrite so you have a clear place to return to.
+```ts
+const previous = await board.revision(2);
+const changes = await client.events.list(board.id, lastSequence);
+```
 
-## Moving back
+## Resume safely
 
-Move back to an earlier point to continue from there. Later work stays in the
-Tree view. It is not deleted.
+Process events in order. Save the last processed sequence and request the next page. A page contains up to 100 events. Sequence numbers can skip because other actors also change. After reconnect, subscribe again to get the current state.
 
-## Branches
-
-A branch starts another line of review from the current point. Comments and
-edits stay with that branch. Switch back to `main` to return to the agent's
-original line.
-
-## Forks
-
-A fork creates a new Thread from the current point. It keeps the visible
-revisions, comments, checkpoints, and participants.
-
-Use **Fork and share** when two people need separate comment threads.
-
-## From the command line
-
-The [commands reference](/docs/reference/commands/) lists the checkpoint,
-branch, navigation, and fork commands.
+Reading a historical revision requires history permission. Reading an event does not restore an old snapshot or undo later changes.

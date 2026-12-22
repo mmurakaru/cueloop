@@ -1,39 +1,27 @@
 ---
 layout: ../../layouts/DocsLayout.astro
-title: Connect coding agents
+title: "Connect coding agents"
 eyebrow: Docs · Use cueloop
-lede: Open a Thread from Claude Code, Codex, or pi and return the Message to the same conversation.
-prev: { title: "Share a Thread", href: "/docs/sharing/" }
-next: { title: "Threads", href: "/docs/concepts/thread/" }
+lede: "Choose who can request a run, approve a tool and publish a result."
+prev: { title: "Share a session", href: "/docs/sharing/" }
+next: { title: "Actors and principals", href: "/docs/concepts/thread/" }
 ---
 
-Install an integration from the [quickstart](/docs/install/#connect-an-agent).
-Each integration uses the same cueloop workflows and review actions.
+## Run the example
 
-## Review workflows
+The included example runs a priority transformation locally without a provider account. To use Kundi, sign in on the trusted host and set `CUELOOP_MODEL` to an available model. For Docker, run `docker compose exec workspace node node_modules/@90percent/kundi/kundi.mjs login openai` from the toolkit directory and recreate the container with the model set.
 
-| Workflow    | What opens                    |
-| ----------- | ----------------------------- |
-| `plan`      | a plan                        |
-| `reply`     | an agent response             |
-| `prototype` | a component design document   |
-| `diff`      | working-tree changes          |
-| `review`    | pull-request changes          |
-| `refine`    | a report from earlier Threads |
+## Request a change
 
-## Send a Message
+Type `/agent` followed by a prompt. With a board open, ask for a priority view. In chat alone, the prompt targets the session. On a phone, use the prompt field inside the board. The run panel shows the requester, progress and status.
 
-The agent waits while you review. Choose one action when you are ready:
+A shell request waits for the owner. Check the directory and exact command before choosing **Allow once** or **Deny**. Only use the host agent in a trusted environment. The isolated preview runs separately from agent tools.
 
-- **Comment** sends new comments and keeps the Thread open.
-- **Approve** sends comments and lets the agent continue.
-- **Changes** sends comments and asks the agent for a revision.
+## Program the same workflow
 
-Comments stay attached to the marked text. Replies form a comment thread.
+```ts
+const run = await board.submit("Group tasks by priority");
+const result = await client.runs.wait(board.id, run.id);
+```
 
-## Work in herdr
-
-When an agent runs in herdr, cueloop can open the Thread in a herdr tab or
-panel. You can choose the target in [Configuration](/docs/reference/configuration/).
-
-For command-line usage, see [Commands](/docs/reference/commands/).
+To stop the run, use `client.runs.cancel(board.id, run.id)` with cancellation permission. An interrupted execution can require manual recovery. Check external effects before issuing another prompt.
