@@ -1,3 +1,5 @@
+import * as v from "valibot";
+
 type TestMutationPhase = ReturnType<typeof Promise.withResolvers<void>>;
 
 interface TestMutationGate {
@@ -7,6 +9,18 @@ interface TestMutationGate {
   processed: TestMutationPhase;
 }
 
+const PushBodySchema = v.object({ mutations: v.array(v.object({ name: v.string() })) });
+
+/**
+ * Zero acknowledges stored results with its own background push. It can arrive right after a test
+ * asks to pause the next mutation, so it must not take the gate.
+ */
+function isResultCleanup(body: ArrayBuffer): boolean {
+  const { mutations } = v.parse(PushBodySchema, JSON.parse(new TextDecoder().decode(body)));
+
+  return mutations.length > 0 && mutations.every(({ name }) => name === "_zero_cleanupResults");
+}
+
 export function createTestSyncMutationProxy(authorityURL: string) {
   let pending: TestMutationGate | undefined;
   const active = new Set<TestMutationGate>();
@@ -14,14 +28,16 @@ export function createTestSyncMutationProxy(authorityURL: string) {
     hostname: "0.0.0.0",
     port: 0,
     async fetch(request) {
-      const gate = pending;
-
-      pending = undefined;
-
-      if (gate) active.add(gate);
+      let gate: TestMutationGate | undefined;
 
       try {
         const body = await request.arrayBuffer();
+
+        if (pending && !isResultCleanup(body)) {
+          gate = pending;
+          pending = undefined;
+          active.add(gate);
+        }
 
         if (gate) {
           gate.received.resolve();
