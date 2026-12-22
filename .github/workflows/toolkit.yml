@@ -20,4 +20,8 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: npm test
+      - run: npm run check-ui
+      - run: npm run build-storybook
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run test-ui
       - run: docker compose build

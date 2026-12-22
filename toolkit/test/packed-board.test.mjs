@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
 import { execFile, spawn } from "node:child_process";
-import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -29,9 +29,18 @@ test("a clean install opens a board and preserves a card across host restarts", 
     join(project, "board"),
     { recursive: true },
   );
+  const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const libraries = ["react", "react-dom", "react-aria-components", "react-resizable-panels"].map(
+    (name) => name + "@" + manifest.devDependencies[name],
+  );
+
+  await execute("npm", ["install", "--no-audit", "--no-fund", "--prefer-offline", ...libraries], {
+    cwd: project,
+  });
   const bundle = await build({
     absWorkingDir: project,
-    entryPoints: ["board/client.js"],
+    entryPoints: ["board/client.jsx"],
+    jsx: "automatic",
     platform: "browser",
     bundle: true,
     write: false,

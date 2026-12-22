@@ -14,8 +14,9 @@ const font = await asset("hanken-grotesk.woff2", "font/woff2");
 const template = await readFile(directory + "index.html", "utf8");
 const styles = await readFile(directory + "workspace.css", "utf8");
 const bundle = await build({
-  entryPoints: [directory + "client.js"],
+  entryPoints: [directory + "client.jsx"],
   bundle: true,
+  jsx: "automatic",
   format: "esm",
   minify: true,
   write: false,

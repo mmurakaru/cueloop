@@ -23,8 +23,7 @@
 * {
   box-sizing: border-box;
 }
-[hidden],
-#backdrop {
+[hidden] {
   display: none !important;
 }
 body,
@@ -117,25 +116,75 @@ p {
   height: 1.24em;
   background: url("cueloop.svg") center/contain no-repeat;
 }
+
+#root,
+#workspace,
+.stage,
+.pane {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
 #workspace {
   display: flex;
-  height: 100%;
   overflow: hidden;
+  background: var(--rail);
+  padding: 7px;
+  gap: 7px;
+}
+.stage {
+  flex: 1;
 }
 aside,
-main,
-#board {
+.pane {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 aside {
   background: var(--rail);
-  border-right: 1px solid var(--line);
-  padding: 16px 13px;
-  width: 244px;
+  padding: 10px 6px;
+  width: 232px;
   flex: none;
 }
+.pane {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  corner-shape: squircle;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.pane:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.divider {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+}
+.divider[aria-orientation="vertical"] {
+  height: auto;
+}
+.divider[aria-orientation="horizontal"] {
+  width: auto;
+}
+.divider:focus-visible,
+.divider:hover {
+  background: var(--selected);
+}
+.pane-tools {
+  display: flex;
+  align-items: center;
+}
+.pane-tools button,
+header button {
+  padding: 5px;
+  min-height: 32px;
+  min-width: 30px;
+  color: var(--subtle);
+}
+
 aside .brand {
   margin: 0 10px 26px;
 }
@@ -145,12 +194,13 @@ aside button {
 #create,
 #start,
 #messages button,
-header button:last-child {
+header button[data-share] {
   border: 1px solid var(--line);
   background: var(--paper);
   box-shadow: 0 1px 2px #12102608;
 }
 #search {
+  width: 100%;
   background: transparent;
   border-color: transparent;
   margin-top: 8px;
@@ -158,39 +208,42 @@ header button:last-child {
 nav {
   flex: 1;
   overflow: auto;
+  padding: 2px;
 }
-nav div {
-  display: flex;
+.react-aria-TreeItem {
+  cursor: pointer;
   border-radius: 9px;
 }
-nav button,
-nav p {
-  flex: 1;
-  padding: 9px 10px;
+.react-aria-TreeItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 3px 8px;
 }
-nav button span,
+.react-aria-TreeItem span,
 h1 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-nav button[aria-expanded] {
-  flex: none;
-  gap: 0;
+.react-aria-TreeItem button {
+  padding: 6px;
+  margin-left: auto;
 }
-nav > button {
-  width: 100%;
-}
-nav .child {
-  padding-left: 34px;
+.react-aria-TreeItem[aria-level="2"] {
+  padding-left: 24px;
   color: var(--subtle);
   font-size: 13px;
 }
-nav [aria-current="true"],
-nav .child[aria-current="true"] {
+.react-aria-TreeItem[data-hovered] {
+  background: var(--line);
+}
+.react-aria-TreeItem[data-selected] {
   background: var(--selected);
   color: var(--accent);
 }
+
 #settings {
   border-top: 1px solid var(--line);
   border-radius: 0;
@@ -210,10 +263,21 @@ header {
 header h1 {
   flex: 1;
 }
-header button:last-child {
+header button[data-share] {
   font-size: 13px;
   padding: 6px 11px;
 }
+.empty #chat {
+  flex: none;
+  margin-top: auto;
+}
+.empty #composer {
+  margin-bottom: auto;
+}
+.empty #empty {
+  padding: 0 12px 12px;
+}
+
 #chat {
   flex: 1;
   overflow: auto;
@@ -284,7 +348,7 @@ textarea {
   outline: none !important;
 }
 footer,
-#add,
+.add,
 label {
   display: flex;
   align-items: center;
@@ -300,25 +364,31 @@ label {
   border-radius: 50%;
   padding: 10px;
 }
-#board {
-  width: 36%;
-  min-width: 310px;
-  background: var(--rail);
-  border-left: 1px solid var(--line);
+.board {
+  background: var(--paper);
 }
-main[hidden] + #board {
+.board iframe,
+.content {
+  width: 100%;
   flex: 1;
+  border: 0;
+  overflow: auto;
 }
-#cards {
+.content {
+  padding: 20px;
+  white-space: pre-wrap;
+}
+
+.cards {
   overflow: auto;
   padding: 0 18px 20px;
 }
-#cards h2 {
+.cards h2 {
   margin: 18px 0 10px;
   display: flex;
   gap: 10px;
 }
-#cards article {
+.cards article {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -330,18 +400,43 @@ main[hidden] + #board {
   border: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-#cards select {
-  font-size: 12px;
-  padding: 5px;
-  flex: none;
+.react-aria-Select button {
+  font-size: 13px;
+  padding: 6px;
+  border: 1px solid var(--line);
 }
-#add {
+.react-aria-Select svg {
+  width: 14px;
+}
+.react-aria-Popover {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px;
+  box-shadow: 0 6px 25px #15152420;
+  min-width: var(--trigger-width);
+}
+.react-aria-ListBoxItem {
+  padding: 7px 12px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.react-aria-ListBoxItem[data-selected] {
+  color: var(--accent);
+  font-weight: 700;
+}
+.react-aria-ListBoxItem[data-focused] {
+  background: var(--selected);
+}
+
+.add {
   padding: 18px 18px 0;
 }
-#card {
+.add input {
   flex: 1;
 }
-dialog,
+.dialog,
 .panel {
   background: var(--paper);
   color: inherit;
@@ -351,22 +446,52 @@ dialog,
   width: min(410px, 94vw);
   box-shadow: 0 16px 60px #17112c14;
 }
-dialog::backdrop,
-#backdrop {
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 4;
   background: #12112d55;
 }
-dialog h1,
+.overlay.drawer {
+  place-items: stretch start;
+}
+.drawer aside {
+  height: 100dvh;
+  width: min(310px, 88vw);
+}
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.react-aria-Checkbox span {
+  border: 1px solid var(--subtle);
+  border-radius: 4px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-content: center;
+}
+.react-aria-Checkbox {
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.dialog h2[slot="title"],
 .panel h1 {
   font-size: 21px;
 }
-dialog input,
+.dialog input,
 .panel input,
 .panel button {
   width: 100%;
 }
-dialog input,
-dialog label,
-dialog footer,
+.dialog input,
+.dialog label,
+.dialog footer,
 .panel > * + * {
   margin-top: 16px;
 }
@@ -394,50 +519,24 @@ code {
   border-radius: 10px;
   z-index: 5;
 }
-@media (min-width: 761px) {
-  .collapsed aside {
-    display: none;
-  }
-}
 @media (max-width: 1000px) {
   aside {
-    width: 205px;
-  }
-  .split aside {
-    display: none;
-  }
-  .split.collapsed aside {
-    display: flex;
+    width: 198px;
   }
 }
 @media (max-width: 760px) {
-  aside,
-  .split.collapsed aside,
-  .split main {
-    display: none;
+  #workspace {
+    padding: 4px;
   }
-  .drawer aside,
-  .drawer.split aside {
-    display: flex;
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: min(300px, 85vw);
-    z-index: 3;
+  input {
+    font-size: 16px;
   }
-  .drawer #backdrop {
-    display: block !important;
-    position: fixed;
-    inset: 0;
-    z-index: 2;
-    border-radius: 0;
-  }
-  #board {
-    width: 100%;
-    min-width: 0;
-  }
+}
+@container (max-width:560px) {
   header {
-    padding: 0 10px;
-    min-height: 56px;
+    padding: 0 8px;
+    gap: 5px;
+    min-height: 54px;
   }
   #composer,
   #messages {
@@ -446,9 +545,23 @@ code {
   #composer {
     margin-bottom: 12px;
   }
-  input,
-  select {
-    font-size: 16px;
+  header small {
+    display: none;
+  }
+}
+@container (max-width:400px) {
+  header button[data-share] {
+    font-size: 0;
+    gap: 0;
+    padding: 4px;
+  }
+  .pane-tools button {
+    min-width: 25px;
+    padding: 3px;
+  }
+  #attach,
+  #askAgent {
+    padding-inline: 3px;
   }
 }
 
@@ -483,14 +596,8 @@ header small {
   font-size: 13px;
   color: var(--subtle);
 }
-#include {
-  justify-content: flex-start;
-}
-#includeBoards {
-  margin: 0;
-  width: auto;
-}
-dialog {
+
+.dialog {
   max-height: 90dvh;
   overflow: auto;
 }
@@ -499,70 +606,160 @@ dialog {
     font-size: 11px;
   }
 }
-#activity:empty {
+.activity:empty {
   display: none;
 }
-#activity,
-#evolution {
+.activity,
+.evolution {
   font-size: 13px;
   color: var(--subtle);
   padding: 10px 18px;
   max-height: 34vh;
   overflow: auto;
 }
-#activity {
+.activity {
   width: min(720px, 100% - 24px);
   margin: 0 auto;
 }
-#evolution > div:first-child {
+.evolution > div:first-child {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-#evolution button,
-#activity button,
+.evolution button,
+.activity button,
 #askAgent,
-#cards button {
+.cards button {
   display: inline-flex;
   color: var(--accent);
   font-size: 13px;
   padding: 6px;
   min-height: 32px;
 }
-#evolution pre,
-#activity pre {
+.evolution pre,
+.activity pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-height: 18vh;
   overflow: auto;
 }
-#evolution summary {
+.evolution summary {
   cursor: pointer;
   padding: 8px 0;
 }
-#cards article {
+.cards article {
   flex-wrap: wrap;
 }
-#cards article span {
+.cards article span {
   flex: 1;
   min-width: 80px;
 }
 
-#cards button span {
+.cards button span {
   min-width: 0;
   flex: none;
 }
 
-#boardPrompt {
+.boardPrompt {
   display: flex;
   padding: 8px 18px;
   gap: 10px;
 }
-#request {
+.boardPrompt input {
   flex: 1;
 }
-@media (min-width: 761px) {
-  main:not([hidden]) + #board #boardPrompt {
-    display: none;
+
+.cards .react-aria-Select button {
+  color: inherit;
+}
+.cards .react-aria-Select span {
+  min-width: 0;
+}
+.react-aria-TextField {
+  min-width: 0;
+  flex: 1;
+}
+.react-aria-TextField input {
+  width: 100%;
+}
+.dialog h2[slot="title"] {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.dialog label {
+  justify-content: flex-start;
+}
+.dialog input[type="checkbox"] {
+  width: 1px;
+  margin: 0;
+}
+[role="alert"],
+.react-aria-FieldError {
+  color: light-dark(#a02a23, #ffa39d);
+}
+[data-focus-visible],
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.working {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  padding: 4px;
+}
+.working .brand {
+  font-size: 13px;
+  animation: working 1.4s ease-in-out infinite;
+}
+@keyframes working {
+  50% {
+    transform: rotate(150deg) scale(0.8);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working .brand {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  [data-focus-visible],
+  :focus-visible {
+    outline-color: Highlight;
+  }
+  [data-selected] {
+    border: 1px solid Highlight;
+  }
+}
+
+.cards,
+.activity,
+.evolution {
+  flex-shrink: 1;
+}
+.cards {
+  flex: 1;
+}
+.pane header {
+  min-height: 50px;
+  padding: 0 10px;
+}
+.pane header h1 {
+  font-size: 15px;
+}
+.pane header button {
+  flex: none;
+}
+.pane .activity:empty {
+  display: none;
+}
+@container (max-height:380px) {
+  .pane header {
+    min-height: 38px;
   }
 }

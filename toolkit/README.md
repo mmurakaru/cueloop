@@ -55,3 +55,28 @@ Kundi tools run with the host process permissions. Use a dedicated environment f
 Run `cueloop api list --json` and `cueloop api describe board.addCard` against a running workspace. For MCP, issue a separate principal with the SDK, grant only the actions it needs and pass its connection as `CUELOOP_URL` and `CUELOOP_TOKEN` to `cueloop mcp`. The client can discover, describe and invoke methods and poll the authorized change stream.
 
 Use `npm pack` in this directory to create a tarball. Install the tarball in a separate Node project with `npm install /path/to/archive.tgz`. The installed command is `npx cueloop workspace`. The host data directory contains credentials and must stay private.
+
+## Arrange a workspace
+
+Select **Split right** or **Split below** in the chat header to open another attachment. If there are no unused attachments, the owner can create a board. Drag the divider or focus it and use the arrow keys. Maximize a pane to work in it alone. Restore the panes to return to the split. Closing a pane keeps the board in the session tree.
+
+The composer sends a team message by default. Choose **Ask agent** to start a prompt. **Ask about board** targets the selected board. On a configured agent host, ask for a complete HTML document in chat and select **Open HTML preview** on the response. The preview is a separate artifact. HTML previews block scripts and forms. Share each new attachment with the people who need access.
+
+## Develop the workspace components
+
+Run these commands from the toolkit directory after `npm ci`.
+
+```sh
+npm run storybook
+```
+
+Open [Storybook](http://localhost:6006) to inspect the controls, session tree, composer, cards and panes. The workspace and stories use the same React Aria components in `examples/board/ui` and the same theme. The SDK and server imports work without React.
+
+```sh
+npm run check-ui
+npm run build-storybook
+npx playwright install chromium --only-shell
+npm run test-ui
+```
+
+The browser tests run the stories, keyboard interactions and accessibility checks. For manual checks, use Tab to move through controls, Escape to return from a dialog, and Shift+Enter to insert a line in a message. Check the phone layout, both themes and reduced motion.
