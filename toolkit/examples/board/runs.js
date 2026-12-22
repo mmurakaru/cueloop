@@ -1,3 +1,5 @@
+import * as v from "valibot";
+import { publication } from "./publication.js";
 import { element, find } from "./view.js";
 
 const runtime = { type: "agent", id: "runtime" };
@@ -91,13 +93,13 @@ export function createRunPanel(report) {
         );
       }
 
-      if (!boardRun || release) return;
+      if (!boardRun) return;
 
       renderRun(result, boardRun, client, owner, report);
 
-      if (boardRun.status !== "completed" || !boardRun.output) return;
+      if (release || boardRun.status !== "completed" || !boardRun.output) return;
 
-      const plan = JSON.parse(boardRun.output);
+      const plan = v.parse(publication, JSON.parse(boardRun.output));
 
       if (plan.baseRevision !== board.revision) {
         result.append(element("p", "Board changed. Create another preview."));

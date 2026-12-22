@@ -1,6 +1,6 @@
 import { defineActor, v } from "@90percent/cueloop/server";
 
-import { priority, publication } from "./priority.js";
+import { priority, publication } from "./publication.js";
 
 const title = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(160));
 const status = v.picklist(["Todo", "Doing", "Done"]);

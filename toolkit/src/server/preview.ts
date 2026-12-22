@@ -18,7 +18,12 @@ export async function evaluatePreview(
   if (source.length > 16000) throw new CueloopError("size_limit", "Reduce the preview source");
 
   const worker = new Worker(new URL("./preview-worker.js", import.meta.url), {
-    workerData: '"use strict"; JSON.stringify((' + source + ")(" + json(input) + "))",
+    workerData:
+      '"use strict"; JSON.stringify((' +
+      source +
+      ")(JSON.parse(" +
+      JSON.stringify(json(input)) +
+      ")))",
     env: {},
     execArgv: [],
     resourceLimits: { maxOldGenerationSizeMb: 48 },

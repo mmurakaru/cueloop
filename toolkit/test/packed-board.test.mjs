@@ -189,6 +189,12 @@ async function verifySharedSession(owner, sessionId, connect) {
 async function verifyPreviewIsolation(evaluate) {
   const signal = AbortSignal.timeout(3000);
 
+  const input = JSON.parse('{"__proto__":{"label":"keep"},"title":"Launch"}');
+
+  assert.deepEqual(
+    await evaluate("value => Object.keys(value)", input, signal),
+    Object.keys(input),
+  );
   await assert.rejects(evaluate("() => process.env", [], signal), { code: "preview_denied" });
   await assert.rejects(evaluate("() => fetch('https://example.invalid')", [], signal), {
     code: "preview_denied",
