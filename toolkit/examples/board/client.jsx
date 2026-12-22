@@ -190,9 +190,13 @@ function Workspace({ client, disconnect, report, drafts }) {
 
     setSlots((previous) => ({ ...previous, [sessionId]: next }));
   }
+  function show(id) {
+    maximize(undefined);
+
+    return model.open(id);
+  }
   async function open(id, position) {
     close();
-    maximize(undefined);
     const parent = items.find((item) => item.boards?.some((child) => child.id === id));
 
     if (parent) {
@@ -208,17 +212,17 @@ function Workspace({ client, disconnect, report, drafts }) {
       setSlots((previous) => ({ ...previous, [key]: next }));
     }
 
-    await model.open(id);
+    await show(id);
   }
-  async function create(title, kind) {
+  async function create(title, kind, position = "right") {
     const created =
       kind === "session"
         ? await client.sessions.create({ title })
         : await client.actors.create("board", { sessionId, initial: { title } });
 
-    if (kind === "board") place(created.id, "right");
+    if (kind === "board") place(created.id, position);
 
-    await model.open(created.id);
+    await show(created.id);
   }
   async function prompt(actor, text) {
     if (!allowed(actor, "prompt")) throw new Error("Ask the owner for prompt access.");
@@ -243,7 +247,7 @@ function Workspace({ client, disconnect, report, drafts }) {
       });
 
       place(item.id, "right");
-      await model.open(item.id);
+      await show(item.id);
     } catch (error) {
       report(error);
     }
@@ -464,14 +468,11 @@ function Workspace({ client, disconnect, report, drafts }) {
       {["session", "board", "below", "right"].includes(dialog) && (
         <NameDialog
           title={dialog === "session" ? "New chat" : "New board"}
-          onCreate={async (title) => {
-            if (dialog === "session") return create(title, "session");
-
-            const created = await client.actors.create("board", { sessionId, initial: { title } });
-
-            place(created.id, dialog === "below" ? "below" : "right");
-            await model.open(created.id);
-          }}
+          onCreate={(title) =>
+            dialog === "session"
+              ? create(title, "session")
+              : create(title, "board", dialog === "below" ? "below" : "right")
+          }
           onClose={close}
         />
       )}
