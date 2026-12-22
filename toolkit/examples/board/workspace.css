@@ -1,14 +1,21 @@
+@font-face {
+  font-family: "Hanken Grotesk Variable";
+  src: url("hanken-grotesk.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#fff, #18191e);
-  --rail: light-dark(#f7f7fa, #121318);
+  --paper: light-dark(#fbfbfa, #1f1f23);
+  --rail: light-dark(#f3f3f1, #17171a);
   --line: light-dark(#e6e6ec, #34353d);
-  --ink: light-dark(#20212a, #f3f3f7);
-  --subtle: light-dark(#686975, #aaacb9);
-  --accent: light-dark(#5941cb, #b5a7ff);
-  --selected: light-dark(#ebe8fc, #342e51);
+  --ink: light-dark(#1a1a1c, #eae8ee);
+  --subtle: light-dark(#4a4a4e, #a9a8b3);
+  --accent: light-dark(#5b3ea6, #cba6f7);
+  --selected: light-dark(rgba(91, 62, 166, 0.11), rgba(203, 166, 247, 0.15));
   font:
-    14px/1.5 system-ui,
+    14px/1.5 "Hanken Grotesk Variable",
+    system-ui,
     sans-serif;
   color: var(--ink);
   background: var(--paper);
@@ -58,8 +65,8 @@ button:disabled {
 }
 .primary,
 .primary:hover:not(:disabled) {
-  background: #6046d8;
-  color: white;
+  background: var(--accent);
+  color: light-dark(#fbfbfa, #17171a);
 }
 .primary:hover:not(:disabled) {
   filter: brightness(1.13);
@@ -108,9 +115,7 @@ p {
   content: "";
   width: 1.24em;
   height: 1.24em;
-  border-radius: 50%;
-  background: conic-gradient(from 48deg, #9a8bff, #583cdc 63%, #b4aaff);
-  mask: radial-gradient(circle, transparent 35%, black 37%);
+  background: url("cueloop.svg") center/contain no-repeat;
 }
 #workspace {
   display: flex;

@@ -2,6 +2,14 @@ import { build } from "esbuild";
 import { readFile, writeFile } from "node:fs/promises";
 
 const directory = "examples/board/";
+async function asset(name, mediaType) {
+  const data = await readFile(directory + name);
+
+  return "data:" + mediaType + ";base64," + data.toString("base64");
+}
+
+const logo = await asset("cueloop.svg", "image/svg+xml");
+const font = await asset("hanken-grotesk.woff2", "font/woff2");
 const template = await readFile(directory + "index.html", "utf8");
 const styles = await readFile(directory + "workspace.css", "utf8");
 const bundle = await build({
@@ -13,6 +21,8 @@ const bundle = await build({
 });
 const page = template
   .replace("<!--styles-->", () => styles)
+  .replaceAll("cueloop.svg", logo)
+  .replace("hanken-grotesk.woff2", font)
   .replace("<!--client-->", () => bundle.outputFiles[0].text);
 
 await writeFile("dist/workspace.html", page);
