@@ -289,22 +289,22 @@ export function createEngine(
   );
   for (const definition of [...builtins.map((actor) => actor.definition), ...custom])
     define(definition);
-  const dispatch = database.transaction((caller: Principal, name: string, params: Fields) => {
+  const dispatch = database.transaction((caller: Principal, name: string, parameters: Fields) => {
     const handler = handlers.get(name);
 
     if (!handler) reject("method_not_found", "Unknown method");
 
-    access.authorize(caller, handler.info, params);
-    const invoke = () => handler.invoke(caller, params);
+    access.authorize(caller, handler.info, parameters);
+    const invoke = () => handler.invoke(caller, parameters);
 
     return handler.receipt
-      ? store.once(caller, name, handler.info.permission, params, invoke)
+      ? store.once(caller, name, handler.info.permission, parameters, invoke)
       : invoke();
   });
 
-  function call(caller: Principal, name: string, params: Fields) {
+  function call(caller: Principal, name: string, parameters: Fields) {
     try {
-      const result = dispatch(caller, name, params);
+      const result = dispatch(caller, name, parameters);
 
       for (const change of pending.splice(0)) notify(change);
 

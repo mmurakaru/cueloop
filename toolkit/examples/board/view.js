@@ -109,8 +109,11 @@ export function renderTree(sessions, boards, folded, current, activeBoard, selec
 
     if (children.length) {
       const toggle = action("", open ? "collapse" : "expand", () => {
-        if (open) folded.add(session.id);
-        else folded.delete(session.id);
+        if (open) {
+          folded.add(session.id);
+        } else {
+          folded.delete(session.id);
+        }
 
         renderTree(sessions, boards, folded, current, activeBoard, select);
       });

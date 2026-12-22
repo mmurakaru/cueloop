@@ -47,7 +47,8 @@
         <header>
           <button id="menu" data-icon="menu" aria-label="Toggle sessions"></button>
           <h1 id="title"></h1>
-          <button id="share" data-icon="share">Share</button>
+          <small id="online" title="People in this session"></small
+          ><button id="share" data-icon="share">Share</button>
         </header>
         <section id="chat" aria-label="Chat">
           <div id="empty">
@@ -83,7 +84,8 @@
           <button id="boardMenu" data-icon="menu" aria-label="Toggle sessions"></button>
           <button id="close" data-icon="back" aria-label="Back to chat"></button>
           <h1 id="boardTitle"></h1>
-          <button id="shareBoard" data-icon="share">Share</button>
+          <small id="boardOnline" title="People on this board"></small
+          ><button id="shareBoard" data-icon="share">Share</button>
         </header>
         <form id="add">
           <input
@@ -121,14 +123,26 @@
     </dialog>
     <dialog id="invitation">
       <h1 id="inviteTitle"></h1>
-      <p>
-        Anyone with this single-use link can edit this item. The link expires in 24 hours. Other
-        items require separate invitations.
-      </p>
-      <input id="link" readonly aria-label="Invitation link" />
-      <footer>
-        <button data-dismiss>Done</button><button id="copy" class="primary">Copy link</button>
-      </footer>
+      <p>One use, valid for 24 hours. Accepted grants last until revoked.</p>
+      <label
+        >Access<select id="role">
+          <option value="participant">Can edit</option>
+          <option value="viewer">Can view</option>
+        </select></label
+      >
+      <label id="include"
+        ><input type="checkbox" id="includeBoards" /> Include current attachments</label
+      >
+      <button id="generate" class="primary">Create invitation</button>
+      <div id="generated" hidden>
+        <input id="link" readonly aria-label="Invitation link" /><button id="copy">
+          Copy link
+        </button>
+      </div>
+      <h2>Access to this item</h2>
+      <p>Manage each attachment separately.</p>
+      <div id="members"></div>
+      <footer><button data-dismiss>Done</button></footer>
     </dialog>
     <output id="notice" hidden></output>
     <script type="module">

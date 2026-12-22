@@ -96,4 +96,81 @@ test("a clean install opens a board and preserves a card across host restarts", 
   );
 
   assert.deepEqual(JSON.parse(result), saved);
+  await verifySharedSession(reader, sessionId, createCueloop);
 });
+
+async function verifySharedSession(owner, sessionId, connect) {
+  const session = owner.sessions.get(sessionId);
+  const link = await session.share({ role: "participant", uses: 3, includeAttachments: true });
+  const readOnly = await session.share({ role: "viewer", includeAttachments: true });
+  using first = await connect({ invite: link.url });
+  using second = await connect({ invite: link.url });
+  using third = await connect({ invite: link.url });
+  using viewer = await connect({ invite: readOnly.url });
+
+  await assert.rejects(connect({ invite: readOnly.url }), { code: "invalid_invite" });
+  const privateChat = await owner.sessions.create({ title: "Private" });
+
+  await assert.rejects(first.sessions.get(privateChat.id).get(), { code: "forbidden" });
+  const clients = [owner, first, second, third, viewer];
+  const boards = clients.map((client) => client.actors.get("launch"));
+  const revoked = [];
+  const received = [];
+
+  await Promise.all(
+    boards.map((board, index) =>
+      board.subscribe(
+        (snapshot) => {
+          received[index] = snapshot;
+        },
+        (error) => {
+          if (error.code === "forbidden") revoked.push(index);
+        },
+      ),
+    ),
+  );
+  assert.equal((await boards[0].presence()).length, 5);
+  await assert.rejects(boards[4].call("addCard", { title: "Forbidden" }), { code: "forbidden" });
+  await Promise.all(
+    boards
+      .slice(0, 4)
+      .map((board, index) => board.call("addCard", { title: "Task " + index }, "add")),
+  );
+  await boards[1].call("addCard", { title: "Task 1" }, "add");
+  const snapshots = await Promise.all(boards.map((board) => board.get()));
+
+  assert.equal(snapshots[0].state.cards.length, 5);
+  assert.deepEqual(received, snapshots);
+  for (const snapshot of snapshots) assert.deepEqual(snapshot, snapshots[0]);
+
+  const changes = await viewer.events.list("launch");
+
+  assert.ok(changes.some((change) => change.by.id === second.principal.id));
+  assert.equal(
+    (await viewer.api.list()).some((method) => method.name === "board.addCard"),
+    false,
+  );
+  const description = await first.api.describe("board.addCard");
+
+  assert.equal(description.permission, "edit");
+  assert.equal(description.version, 1);
+  assert.deepEqual(description.example.args, { title: "Check the release" });
+  assert.equal(description.inputSchema.type, "object");
+  assert.equal(description.outputSchema.type, "object");
+  using reconnected = await connect(first.connection);
+
+  assert.deepEqual(await reconnected.actors.get("launch").get(), snapshots[0]);
+  await owner.permissions.revoke({ actorId: "launch", principal: first.principal });
+  const latest = await boards[0].call("addCard", { title: "After revocation" });
+
+  await Promise.all(clients.map((client) => client.server.info()));
+  assert.deepEqual(revoked, [1]);
+  assert.deepEqual(received[1], snapshots[1]);
+  for (const index of [0, 2, 3, 4]) assert.deepEqual(received[index], latest);
+  using denied = await connect(first.connection);
+
+  await assert.rejects(denied.actors.get("launch").get(), { code: "forbidden" });
+  await assert.rejects(denied.actors.get("launch").call("addCard", { title: "Task 1" }, "add"), {
+    code: "forbidden",
+  });
+}

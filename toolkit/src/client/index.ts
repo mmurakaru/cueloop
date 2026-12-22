@@ -22,12 +22,12 @@ export async function createCueloop(source: Connection | { invite: string }) {
 
     async function invoke(
       method: string,
-      args: Fields = {},
+      input: Fields = {},
       operationId: string = crypto.randomUUID(),
     ) {
       const name = kind ?? (await read()).kind;
 
-      return call<Snapshot>(name + "." + method, { actorId, args, operationId });
+      return call<Snapshot>(name + "." + method, { actorId, args: input, operationId });
     }
     const subscribe = (
       receive: (snapshot: Snapshot, change?: Change) => void,
@@ -55,7 +55,7 @@ export async function createCueloop(source: Connection | { invite: string }) {
       operationId?: string;
     } = {},
   ) {
-    const params: Fields = {
+    const parameters: Fields = {
       kind,
 
       workspaceId: options.workspaceId ?? "default",
@@ -63,11 +63,11 @@ export async function createCueloop(source: Connection | { invite: string }) {
       operationId: options.operationId ?? crypto.randomUUID(),
     };
 
-    if (options.id !== undefined) params.actorId = options.id;
+    if (options.id !== undefined) parameters.actorId = options.id;
 
-    if (options.sessionId !== undefined) params.sessionId = options.sessionId;
+    if (options.sessionId !== undefined) parameters.sessionId = options.sessionId;
 
-    const actor = await call<Snapshot>("actor.create", params);
+    const actor = await call<Snapshot>("actor.create", parameters);
 
     return get(actor.id, kind);
   }
@@ -78,6 +78,7 @@ export async function createCueloop(source: Connection | { invite: string }) {
   };
   const server = { info: () => call<{ protocol: number; kinds: string[] }>("server.info") };
   const permissions = {
+    current: (actorId: string) => call<string[]>("permission.current", { actorId }),
     grant: (input: Grant) =>
       call("permission.grant", { ...input, operationId: crypto.randomUUID() }),
     revoke: (input: Access) =>

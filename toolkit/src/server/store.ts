@@ -84,7 +84,12 @@ export function openStore(directory: string) {
       json(event),
     ]);
 
-    return { ...event, sequence: Number(lastInsertRowid) };
+    const change = { ...event, sequence: Number(lastInsertRowid) };
+
+    // Check the largest notification before the transaction commits.
+    json({ actorId: actor.id, event: "changed", change, snapshot: actor });
+
+    return change;
   }
   function changes(actorId: string, after: number): Change[] {
     return database
@@ -100,11 +105,11 @@ export function openStore(directory: string) {
     caller: Principal,
     name: string,
     permission: string,
-    params: Fields,
+    parameters: Fields,
     action: () => Json,
   ): Json {
-    const key = [subject(caller), String(params.operationId)];
-    const fingerprint = hash(json(canonical([name, params])));
+    const key = [subject(caller), String(parameters.operationId)];
+    const fingerprint = hash(json(canonical([name, parameters])));
     const row = database
       .query<{ fingerprint: string; result: string }, string[]>(
         "SELECT fingerprint,result FROM receipts WHERE caller=? AND operation=?",
@@ -124,7 +129,7 @@ export function openStore(directory: string) {
       name,
       permission,
       ...key,
-      String(params.actorId ?? ""),
+      String(parameters.actorId ?? ""),
       fingerprint,
       json(result),
     ]);

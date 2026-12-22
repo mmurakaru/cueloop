@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Principal } from "../protocol.js";
@@ -23,21 +24,30 @@ function createKundiExecutor(store: Store, directory: string, model?: string): E
   database.exec(
     "CREATE TABLE IF NOT EXISTS kundi_sessions(actor TEXT PRIMARY KEY,session TEXT NOT NULL,provider TEXT NOT NULL)",
   );
-  const cwd = join(directory, "work");
+  const workingDirectory = join(directory, "work");
 
-  mkdirSync(cwd, { recursive: true, mode: 0o700 });
+  mkdirSync(workingDirectory, { recursive: true, mode: 0o700 });
 
   return async (input) => {
     const { createAgent } = await import("@90percent/kundi/agent");
 
     input.signal.throwIfAborted();
-    const previous = database
+    const stored = database
       .query<{ session: string; provider: "openai" | "xai" }, [string]>(
         "SELECT session,provider FROM kundi_sessions WHERE actor=?",
       )
       .get(input.actorId);
+    const previous = v.parse(
+      v.optional(
+        v.strictObject({
+          session: v.pipe(v.string(), v.nonEmpty()),
+          provider: v.picklist(["openai", "xai"]),
+        }),
+      ),
+      stored,
+    );
     using agent = await createAgent({
-      cwd,
+      cwd: workingDirectory,
       model,
       provider: previous?.provider,
       sessionId: previous?.session,

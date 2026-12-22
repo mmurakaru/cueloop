@@ -119,13 +119,13 @@ export async function connect(options: Connection | { invite: string }) {
       request.reject(new CueloopError(response.error.code, response.error.message));
     else request.resolve(response.result);
   });
-  async function call<T extends Json = Json>(method: string, params: Fields = {}): Promise<T> {
+  async function call<T extends Json = Json>(method: string, parameters: Fields = {}): Promise<T> {
     if (socket.readyState !== WebSocket.OPEN)
       throw new CueloopError("disconnected", "Connection closed");
 
     const id = crypto.randomUUID();
     const request = Promise.withResolvers<Json>();
-    const message = JSON.stringify({ id, method, params });
+    const message = JSON.stringify({ id, method, params: parameters });
 
     pending.set(id, request);
     socket.send(message);

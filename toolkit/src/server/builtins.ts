@@ -12,8 +12,8 @@ const counter = defineActor({
   description: "Increase a shared counter",
   args: v.strictObject({ amount: v.pipe(natural, v.minValue(1)) }),
   example: { amount: 1 },
-  apply(state, args) {
-    state.count += args.amount;
+  apply(state, input) {
+    state.count += input.amount;
   },
 });
 
@@ -30,8 +30,8 @@ const document = defineActor({
   description: "Merge a Yjs text update",
   args: v.strictObject({ update: SyncTextUpdateSchema }),
   example: { update: "AAA=" },
-  apply(state, args) {
-    const merged = mergeSyncTextUpdate({ state: state.encoded, update: args.update });
+  apply(state, input) {
+    const merged = mergeSyncTextUpdate({ state: state.encoded, update: input.update });
 
     state.encoded = merged.state;
     state.text = merged.text;
@@ -50,8 +50,8 @@ const artifact = defineActor({
   permission: "publish",
   args: v.strictObject({ content: text }),
   example: { content: "Draft" },
-  apply(state, args) {
-    state.content = args.content;
+  apply(state, input) {
+    state.content = input.content;
   },
 });
 
@@ -74,15 +74,15 @@ function discussion(name: string) {
     description: "Send an attributed message or reply",
     args: v.strictObject({ body: text, replyTo: v.optional(identifier) }),
     example: { body: "Ready" },
-    apply(state, args, context) {
-      if (args.replyTo && !state.messages.some((item) => item.id === args.replyTo))
+    apply(state, input, context) {
+      if (input.replyTo && !state.messages.some((item) => item.id === input.replyTo))
         reject("not_found", "Missing parent message");
 
       state.messages.push({
         id: crypto.randomUUID(),
         author: context.principal,
-        body: args.body,
-        replyTo: args.replyTo ?? null,
+        body: input.body,
+        replyTo: input.replyTo ?? null,
       });
     },
   });

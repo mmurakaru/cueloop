@@ -2,6 +2,7 @@ import { build } from "esbuild";
 import { readFile, writeFile } from "node:fs/promises";
 
 const directory = "examples/board/";
+
 async function asset(name, mediaType) {
   const data = await readFile(directory + name);
 

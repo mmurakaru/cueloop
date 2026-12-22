@@ -106,17 +106,29 @@ export function catalog(
       v.object({ method: v.string(), result: valueSchema }),
       { operationId: "one" },
       (caller, input) => {
-        const row = database
+        const stored = database
           .query<
             { actor: string; result: string; method: string; permission: string },
             [string, string]
           >("SELECT actor,result,method,permission FROM receipts WHERE caller=? AND operation=?")
           .get(subject(caller), input.operationId);
 
+        const row = v.parse(
+          v.optional(
+            v.strictObject({
+              actor: v.union([identifier, v.literal("")]),
+              result: v.pipe(v.string(), v.parseJson(), valueSchema),
+              method: title,
+              permission: identifier,
+            }),
+          ),
+          stored,
+        );
+
         if (!row || (!isOwner(caller) && !allows(caller, row.actor, row.permission)))
           reject("not_found", "Receipt unavailable");
 
-        return { method: row.method, result: JSON.parse(row.result) };
+        return { method: row.method, result: row.result };
       },
     ),
   );

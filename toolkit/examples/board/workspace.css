@@ -456,3 +456,46 @@ code {
   margin: auto;
   padding: 20px;
 }
+#members > div,
+#generated {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+#members button {
+  color: var(--accent);
+}
+#generate {
+  margin-top: 16px;
+  width: 100%;
+}
+#link {
+  margin: 0;
+  flex: 1;
+}
+#inviteTitle {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#invitation p,
+header small {
+  font-size: 13px;
+  color: var(--subtle);
+}
+#include {
+  justify-content: flex-start;
+}
+#includeBoards {
+  margin: 0;
+  width: auto;
+}
+dialog {
+  max-height: 90dvh;
+  overflow: auto;
+}
+@media (max-width: 500px) {
+  header small {
+    font-size: 11px;
+  }
+}

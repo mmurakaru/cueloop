@@ -13,6 +13,58 @@ let current;
 let activeBoard;
 let client;
 let noticeTimer;
+let reconnectTimer;
+let connectionGeneration = 0;
+const permissions = new Map();
+
+function canEdit(id) {
+  const actions = permissions.get(id) ?? [];
+
+  return actions.includes("owner") || actions.includes("edit");
+}
+
+function updateControls() {
+  find("#composer").hidden = !canEdit(current);
+  find("#add").hidden = !canEdit(activeBoard);
+  for (const control of document.querySelectorAll("#cards select"))
+    control.disabled = !canEdit(activeBoard);
+}
+
+async function updatePresence(id, selector) {
+  const generation = connectionGeneration;
+  const [present, actions] = await Promise.all([
+    client.actors.get(id).presence(),
+    client.permissions.current(id),
+  ]);
+
+  if (
+    generation !== connectionGeneration ||
+    id !== (selector === "#online" ? current : activeBoard)
+  )
+    return;
+
+  permissions.set(id, actions);
+  find(selector).textContent = present.length + " online";
+  updateControls();
+}
+
+function updateSession() {
+  if (workspace.hidden) return;
+
+  refresh().catch((error) => {
+    if (error.code === "disconnected" && !workspace.hidden) reconnect();
+    else if (!workspace.hidden) report(error);
+  });
+
+  if (document.hidden) return;
+
+  if (current) updatePresence(current, "#online").catch(report);
+
+  if (activeBoard) updatePresence(activeBoard, "#boardOnline").catch(report);
+}
+
+setInterval(updateSession, 4000);
+document.addEventListener("visibilitychange", updateSession);
 
 function report(error) {
   const notice = find("#notice");
@@ -99,7 +151,7 @@ function showBoard() {
 function select(sessionId, boardId) {
   current = sessionId;
   sessionStorage.session = sessionId ?? "";
-  activeBoard = boardId;
+  activeBoard = boardId ?? (sessionId ? undefined : boards.keys().next().value);
   find("#unavailable").hidden = sessions.size + boards.size > 0;
   workspace.classList.remove("drawer");
   draft.value = drafts.get(current) ?? "";
@@ -108,6 +160,8 @@ function select(sessionId, boardId) {
   tree();
   transcript();
   showBoard();
+  updateControls();
+  updateSession();
 }
 
 function watch(id) {
@@ -124,7 +178,11 @@ function watch(id) {
 }
 
 async function refresh() {
+  const generation = connectionGeneration;
   const actors = await client.actors.list();
+
+  if (generation !== connectionGeneration || actors.every((actor) => subscriptions.has(actor.id)))
+    return;
 
   await Promise.all(
     actors
@@ -135,6 +193,9 @@ async function refresh() {
 }
 
 async function subscribe(id) {
+  const generation = connectionGeneration;
+
+  permissions.set(id, await client.permissions.current(id));
   await client.actors.get(id).subscribe(
     (snapshot, change) => {
       if (change?.method === "session.attach") refresh().catch(report);
@@ -147,20 +208,19 @@ async function subscribe(id) {
 
       if (id === current) transcript();
 
-      if (id === activeBoard) showBoard();
+      if (id === activeBoard) {
+        showBoard();
+        updateControls();
+      }
     },
     (error) => {
+      if (generation !== connectionGeneration) return;
+
       subscriptions.delete(id);
+      permissions.delete(id);
 
       if (error.code === "disconnected") {
-        for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
-        workspace.hidden = true;
-        sessions.clear();
-        boards.clear();
-        drafts.clear();
-        select();
-        find("#login").hidden = false;
-        report(new Error("Disconnected. Reload to reconnect."));
+        reconnect();
 
         return;
       }
@@ -178,6 +238,36 @@ async function subscribe(id) {
   );
 }
 
+function reconnect(delay = 500) {
+  connectionGeneration++;
+  clearTimeout(reconnectTimer);
+  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+  workspace.hidden = true;
+  sessions.clear();
+  boards.clear();
+  subscriptions.clear();
+  permissions.clear();
+  find("#messages").replaceChildren();
+  find("#cards").replaceChildren();
+  find("nav").replaceChildren();
+  report(new Error("Connection lost. Reconnecting…"));
+  reconnectTimer = setTimeout(async () => {
+    try {
+      await connect({ url: location.origin, token: sessionStorage.token });
+      find("#notice").hidden = true;
+    } catch (error) {
+      if (error.code === "unauthorized") {
+        sessionStorage.removeItem("token");
+        location.reload();
+
+        return;
+      }
+
+      reconnect(Math.min(10000, delay * 2));
+    }
+  }, delay);
+}
+
 async function connect(credentials) {
   client = await createCueloop(credentials);
   sessionStorage.token = client.connection.token;
@@ -193,7 +283,7 @@ async function connect(credentials) {
 
   select(
     sessions.has(previous) ? previous : sessions.keys().next().value,
-    sessions.size ? undefined : boards.keys().next().value,
+    boards.has(activeBoard) ? activeBoard : sessions.size ? undefined : boards.keys().next().value,
   );
 }
 
@@ -271,15 +361,85 @@ submit("#add", async () => {
   requestAnimationFrame(() => find("#card").focus());
 });
 
+let invitationGeneration = 0;
+
 async function share(actor) {
-  const { url } = await client.actors.get(actor.id).share({ role: "participant" });
+  const generation = ++invitationGeneration;
+  const dialog = find("#invitation");
+  const members = find("#members");
 
   find("#inviteTitle").textContent = "Share " + actor.state.title;
-  find("#link").value = location.origin + "/join" + new URL(url).hash;
-  find("#copy").textContent = "Copy link";
-  find("#invitation").showModal();
+  find("#generated").hidden = true;
+  find("#include").hidden = actor.kind !== "session";
+  find("#includeBoards").checked = false;
+  find("#role").value = "participant";
+  members.replaceChildren();
+  dialog.dataset.actor = actor.id;
+  dialog.showModal();
+  const grants = await client.permissions.list(actor.id);
+
+  if (generation !== invitationGeneration) return;
+
+  for (const { principal, actions } of grants) {
+    const row = element("div");
+    const revoke = element("button", "Revoke");
+
+    revoke.addEventListener("click", () =>
+      client.permissions
+        .revoke({ actorId: actor.id, principal })
+        .then(() => row.remove())
+        .catch(report),
+    );
+    row.append(
+      element(
+        "span",
+        principal.type +
+          " " +
+          principal.id.slice(0, 8) +
+          " · " +
+          (actions.includes("edit") ? "Editor" : "Viewer"),
+      ),
+      revoke,
+    );
+    members.append(row);
+  }
+
+  if (!grants.length) members.append(element("p", "Only you"));
 }
 
+find("#generate").addEventListener("click", async () => {
+  const dialog = find("#invitation");
+  const id = dialog.dataset.actor;
+  const button = find("#generate");
+  const generation = invitationGeneration;
+  const role = find("#role").value;
+  const includeAttachments = find("#includeBoards").checked;
+
+  button.disabled = true;
+  try {
+    const { url } = await client.actors.get(id).share({ role, includeAttachments });
+
+    if (
+      !dialog.open ||
+      generation !== invitationGeneration ||
+      role !== find("#role").value ||
+      includeAttachments !== find("#includeBoards").checked
+    )
+      return;
+
+    find("#link").value = location.origin + "/join" + new URL(url).hash;
+    find("#copy").textContent = "Copy link";
+    find("#generated").hidden = false;
+  } catch (error) {
+    report(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+for (const control of ["#includeBoards", "#role"])
+  find(control).addEventListener("change", () => {
+    find("#generated").hidden = true;
+  });
 find("#copy").addEventListener("click", async () => {
   find("#link").select();
   try {

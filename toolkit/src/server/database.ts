@@ -5,23 +5,25 @@ export function openDatabase(path: string) {
 
   function query<
     Row = Record<string, SQLInputValue>,
-    Args extends SQLInputValue[] = SQLInputValue[],
+    Parameters extends SQLInputValue[] = SQLInputValue[],
   >(sql: string) {
     const statement = connection.prepare(sql);
 
     return {
       // SAFETY: Internal SQL projections define Row and SQLite returns undefined for a missing row.
-      get: (...args: Args) => statement.get(...args) as Row | undefined,
+      get: (...parameters: Parameters) => statement.get(...parameters) as Row | undefined,
       // SAFETY: All rows use the same fixed projection as get.
-      all: (...args: Args) => statement.all(...args) as Row[],
+      all: (...parameters: Parameters) => statement.all(...parameters) as Row[],
     };
   }
 
-  function transaction<Args extends unknown[], Result>(operation: (...args: Args) => Result) {
-    return (...args: Args) => {
+  function transaction<Parameters extends unknown[], Result>(
+    operation: (...parameters: Parameters) => Result,
+  ) {
+    return (...parameters: Parameters) => {
       connection.exec("BEGIN IMMEDIATE");
       try {
-        const result = operation(...args);
+        const result = operation(...parameters);
 
         connection.exec("COMMIT");
 

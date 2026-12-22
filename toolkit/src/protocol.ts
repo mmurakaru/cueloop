@@ -3,7 +3,12 @@ export type Fields = { [key: string]: Json };
 export type Principal = { type: "human" | "agent" | "service"; id: string };
 export type Access = { actorId: string; principal: Principal };
 export type Grant = Access & { actions: string[]; expiresAt?: number };
-export type ShareOptions = { role: "viewer" | "participant"; uses?: number; expiresAt?: number };
+export type ShareOptions = {
+  role: "viewer" | "participant";
+  includeAttachments?: boolean;
+  uses?: number;
+  expiresAt?: number;
+};
 export type Connection = { url: string; token: string };
 export type Snapshot = {
   id: string;

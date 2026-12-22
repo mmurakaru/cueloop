@@ -10,6 +10,7 @@ import {
   write,
   type Handler,
 } from "./contracts.js";
+import { conversation } from "./builtins.js";
 import { hash, secret, subject, isOwner, type Store } from "./store.js";
 
 const actions = v.pipe(v.array(identifier), v.minLength(1), v.maxLength(64));
@@ -34,6 +35,7 @@ export function createAccess(store: Store, origin: () => string) {
  CREATE TABLE IF NOT EXISTS credentials(hash TEXT PRIMARY KEY,identity TEXT);
  CREATE TABLE IF NOT EXISTS grants(actor TEXT REFERENCES actors(id),person TEXT,details TEXT,expires INTEGER,PRIMARY KEY(actor,person));
  CREATE TABLE IF NOT EXISTS invitations(id TEXT PRIMARY KEY,hash TEXT UNIQUE,actor TEXT REFERENCES actors(id),role TEXT,uses INTEGER,expires INTEGER);
+ CREATE TABLE IF NOT EXISTS invitation_targets(invitation TEXT REFERENCES invitations(id) ON DELETE CASCADE, actor TEXT REFERENCES actors(id), PRIMARY KEY(invitation,actor));
  `);
   function issue(identity: Principal) {
     if (isOwner(identity) || subject(identity) === "agent:runtime")
@@ -117,25 +119,41 @@ export function createAccess(store: Store, origin: () => string) {
           info.name.startsWith("run.") ||
           info.name.startsWith("actor.") ||
           info.name.startsWith("events.") ||
+          info.name === "permission.current" ||
           info.name.startsWith("presence.")) &&
         allows(caller, row.actor, info.permission),
     );
   }
   const redeem = database.transaction((token: string) => {
-    const invite = database
+    const stored = database
       .query<Invitation, [string, number]>(
         "SELECT * FROM invitations WHERE hash=? AND uses>0 AND expires>?",
       )
       .get(hash(token), Date.now());
 
+    const invite = v.parse(
+      v.optional(
+        v.object({ id: identifier, actor: identifier, role, uses: natural, expires: natural }),
+      ),
+      stored,
+    );
+
     if (!invite) reject("invalid_invite", "Invitation unavailable");
 
     const credentials = issue({ type: "human", id: crypto.randomUUID() });
 
-    grant(invite.actor, {
-      principal: credentials.principal,
-      actions: invite.role === "viewer" ? ["read", "history"] : ["read", "history", "edit"],
-    });
+    const targets = database
+      .query<{ actor: string }, [string]>("SELECT actor FROM invitation_targets WHERE invitation=?")
+      .all(invite.id);
+
+    for (const id of [
+      invite.actor,
+      ...v.parse(v.array(v.object({ actor: identifier })), targets).map((item) => item.actor),
+    ])
+      grant(id, {
+        principal: credentials.principal,
+        actions: invite.role === "viewer" ? ["read", "history"] : ["read", "history", "edit"],
+      });
     database.run("UPDATE invitations SET uses=uses-1 WHERE id=?", [invite.id]);
 
     return { ...credentials, actorId: invite.actor };
@@ -169,6 +187,26 @@ export function createAccess(store: Store, origin: () => string) {
             expiresAt: input.expiresAt,
           }),
         true,
+      ),
+    );
+    add(
+      contract(
+        "permission.current",
+        "Read your permitted actions",
+        "read",
+        v.strictObject(target),
+        v.array(identifier),
+        { actorId: "launch" },
+        (caller, input) => {
+          store.read(input.actorId);
+
+          if (isOwner(caller)) return ["owner"];
+
+          return (
+            grants(input.actorId).find((entry) => subject(entry.principal) === subject(caller))
+              ?.actions ?? []
+          );
+        },
       ),
     );
     add(
@@ -208,13 +246,14 @@ export function createAccess(store: Store, origin: () => string) {
         v.strictObject({
           ...target,
           role,
+          includeAttachments: v.optional(v.boolean()),
           uses: v.optional(v.pipe(natural, v.minValue(1)), 1),
           expiresAt: natural,
         }),
         v.object({ id: identifier, url: v.string() }),
         { actorId: "launch", role: "participant", expiresAt: 2000000000000 },
         (_, input) => {
-          store.read(input.actorId);
+          const actor = store.read(input.actorId);
 
           if (input.expiresAt <= Date.now())
             reject("invalid_params", "Invitation must expire in the future");
@@ -230,6 +269,25 @@ export function createAccess(store: Store, origin: () => string) {
             input.uses,
             input.expiresAt,
           ]);
+
+          if (input.includeAttachments) {
+            if (actor.kind !== "session")
+              reject("invalid_params", "Only sessions have attachments");
+
+            for (const { attachmentId } of v.parse(conversation, actor.state).messages) {
+              if (!attachmentId) continue;
+
+              const attachment = store.read(attachmentId);
+
+              if (attachment.workspaceId !== actor.workspaceId)
+                reject("forbidden", "Invalid attachment");
+
+              database.run("INSERT OR IGNORE INTO invitation_targets VALUES(?,?)", [
+                id,
+                attachmentId,
+              ]);
+            }
+          }
 
           return { id, url: origin() + "/join#" + token };
         },

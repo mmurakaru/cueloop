@@ -37,7 +37,7 @@ export interface ServerOptions {
 type Peer = { principal?: Principal; subscriptions: Set<string> };
 type Socket = WebSocket & { data: Peer };
 const requestSchema = v.strictObject({
-  id: v.string(),
+  id: identifier,
   method: v.string(),
   params: fields,
 });
@@ -124,6 +124,20 @@ async function listen(options: ServerOptions, lock: DatabaseSync) {
     return engine.call(caller, method, input);
   }
   function update(socket: Socket, actorId: string, change?: Change) {
+    try {
+      if (socket.readyState !== socket.OPEN || socket.bufferedAmount > 4_000_000) {
+        socket.terminate();
+
+        return;
+      }
+
+      deliver(socket, actorId, change);
+    } catch {
+      socket.terminate();
+    }
+  }
+
+  function deliver(socket: Socket, actorId: string, change?: Change) {
     const caller = socket.data.principal;
 
     if (!caller) return;

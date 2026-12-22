@@ -80,7 +80,7 @@ export type Definition = {
       permission: string;
       args: v.GenericSchema<unknown, Fields>;
       example: Fields;
-      apply: (state: Fields, args: Fields, context: Context) => Fields;
+      apply: (state: Fields, input: Fields, context: Context) => Fields;
     }
   >;
 };
@@ -99,7 +99,7 @@ export function defineActor<S extends Fields>(config: {
       permission?: string;
       args: v.GenericSchema<unknown, A>;
       example: A;
-      apply: (state: S, args: A, context: Context) => void;
+      apply: (state: S, input: A, context: Context) => void;
     },
   ) {
     v.parse(identifier, name);
@@ -109,10 +109,10 @@ export function defineActor<S extends Fields>(config: {
     definition.methods[name] = {
       ...options,
       permission: options.permission ?? "edit",
-      apply(state, args, context) {
+      apply(state, input, context) {
         const draft = decode(config.state, state);
         // SAFETY: The method contract has already parsed and transformed the arguments.
-        const result = options.apply(draft, args as A, context);
+        const result = options.apply(draft, input as A, context);
 
         if (result !== undefined)
           reject("invalid_method", "Actor methods must change the draft synchronously");
@@ -168,8 +168,8 @@ export function contract<I extends Fields>(
   return {
     info,
     receipt: mutation === true,
-    invoke(caller, params) {
-      const result = run(caller, decode(input, params));
+    invoke(caller, parameters) {
+      const result = run(caller, decode(input, parameters));
 
       if (!v.is(output, result)) reject("invalid_result", "Method returned an invalid result");
 
