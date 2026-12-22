@@ -143,6 +143,34 @@ function Artifact({ state }) {
   );
 }
 
+function usePaneFocus() {
+  const focusPane = useRef();
+
+  useEffect(() => {
+    if (!focusPane.current) return;
+
+    const heading = document.getElementById("pane-" + focusPane.current);
+
+    if (!heading) return;
+
+    heading.focus();
+    focusPane.current = undefined;
+  });
+
+  return (id) => {
+    focusPane.current = id;
+  };
+}
+
+function composerDraft({ board, session, draft, actors }, focused) {
+  const sessionId = session?.id;
+  const target = board?.kind === "board" && focused !== sessionId ? board : session;
+  const message = draft(sessionId, target?.id);
+  const recipient = message.recipient ? actors.get(message.recipient) : target;
+
+  return { target, message, recipient };
+}
+
 function Workspace({ client, disconnect, report, drafts }) {
   const model = useWorkspace(client, disconnect, report, drafts);
   const { sessions, actors, boards, board, session, owner, access, ready, draft, allowed } = model;
@@ -169,18 +197,7 @@ function Workspace({ client, disconnect, report, drafts }) {
   const { bottom, right } = usePanes({ actors, board, slots, sessionId, ready, track });
   const focused = actors.has(maximized) ? maximized : undefined;
   const close = () => setDialog(null);
-  const focusPane = useRef();
-
-  useEffect(() => {
-    if (!focusPane.current) return;
-
-    const heading = document.getElementById("pane-" + focusPane.current);
-
-    if (!heading) return;
-
-    heading.focus();
-    focusPane.current = undefined;
-  }, [focused, sessionId, board?.id, right?.id, bottom?.id, narrow]);
+  const focusPane = usePaneFocus();
 
   useEffect(() => {
     const media = matchMedia("(max-width:760px)");
@@ -203,7 +220,7 @@ function Workspace({ client, disconnect, report, drafts }) {
     setSlots((previous) => ({ ...previous, [sessionId]: next }));
   }
   function show(id) {
-    focusPane.current = id;
+    focusPane(id);
     maximize(undefined);
 
     return model.open(id);
@@ -245,19 +262,17 @@ function Workspace({ client, disconnect, report, drafts }) {
 
     update((value) => value + 1);
   }
-  const target = board?.kind === "board" && focused !== sessionId ? board : session;
-  const message = draft(sessionId, target?.id);
-  const recipient = message.recipient ? actors.get(message.recipient) : target;
+  const { target, message, recipient } = composerDraft(model, focused);
 
-  async function preview(message) {
+  async function preview(sourceMessage) {
     try {
-      const content = message.body
+      const content = sourceMessage.body
         .trim()
         .replace(/^```html\s*/i, "")
         .replace(/```$/, "");
       const item = await client.actors.create("artifact", {
         sessionId,
-        operationId: "preview-" + message.id,
+        operationId: "preview-" + sourceMessage.id,
         initial: { title: "HTML preview", mediaType: "text/html", content },
       });
 
@@ -345,7 +360,7 @@ function Workspace({ client, disconnect, report, drafts }) {
             onMaximize={
               multiple
                 ? () => {
-                    focusPane.current = actor.id;
+                    focusPane(actor.id);
                     maximize(focused ? undefined : actor.id);
                   }
                 : undefined

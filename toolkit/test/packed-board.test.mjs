@@ -429,7 +429,7 @@ async function verifyDiscovery(client, project) {
 
 async function verifyPendingPublication(options, start, connect) {
   let ready;
-  const execute = async (input) => {
+  const requestApproval = async (input) => {
     const decision = input.approve({ command: "pwd", directory: "." });
 
     ready.resolve();
@@ -438,7 +438,7 @@ async function verifyPendingPublication(options, start, connect) {
 
     return options.execute(input);
   };
-  using host = await start({ ...options, execute });
+  using host = await start({ ...options, execute: requestApproval });
   using owner = await connect(host.connection);
   const board = await owner.actors.create("board", { id: "decisions" });
   const initial = await board.call("addCard", { title: "Verify" });
@@ -446,6 +446,7 @@ async function verifyPendingPublication(options, start, connect) {
   const principal = { type: "agent", id: "runtime" };
   const invite = await board.share({ role: "viewer" });
   using viewer = await connect({ invite: invite.url });
+
   async function submit() {
     ready = Promise.withResolvers();
     const run = await board.submit("Add priorities");
