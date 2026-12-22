@@ -89,7 +89,7 @@ test("a clean install opens a board and preserves a card across host restarts", 
     assert.equal(saved.state.cards[0].title, "Check the release");
     assert.ok(saved.state.cards[0].id);
   }
-  using restarted = await createServer(options);
+  using restarted = await createServer({ ...options, execute: workspaceAgent() });
   using reader = await createCueloop(restarted.connection);
   const chat = await reader.sessions.get(sessionId).get();
 
@@ -230,15 +230,17 @@ async function verifySharedSession(owner, sessionId, connect) {
   assert.deepEqual(description.example.args, { title: "Check the release" });
   assert.equal(description.inputSchema.type, "object");
   assert.equal(description.outputSchema.type, "object");
+  await verifyLivePublication(clients, boards, received);
+  const beforeRevocation = await boards[0].get();
   using reconnected = await connect(first.connection);
 
-  assert.deepEqual(await reconnected.actors.get("launch").get(), snapshots[0]);
+  assert.deepEqual(await reconnected.actors.get("launch").get(), beforeRevocation);
   await owner.permissions.revoke({ actorId: "launch", principal: first.principal });
   const latest = await boards[0].call("addCard", { title: "After revocation" });
 
   await Promise.all(clients.map((client) => client.server.info()));
   assert.deepEqual(revoked, [1]);
-  assert.deepEqual(received[1], snapshots[1]);
+  assert.deepEqual(received[1], beforeRevocation);
   for (const index of [0, 2, 3, 4]) assert.deepEqual(received[index], latest);
   using denied = await connect(first.connection);
 
@@ -246,6 +248,47 @@ async function verifySharedSession(owner, sessionId, connect) {
   await assert.rejects(denied.actors.get("launch").call("addCard", { title: "Task 1" }, "add"), {
     code: "forbidden",
   });
+}
+
+async function verifyLivePublication(clients, boards, received) {
+  const [owner, editor] = clients;
+  const [board, shared] = boards;
+  const actorId = board.id;
+  const runtime = { type: "agent", id: "runtime" };
+  const initial = await board.get();
+
+  await assert.rejects(shared.submit("Add priorities"), { code: "forbidden" });
+  await owner.permissions.grant({
+    actorId,
+    principal: editor.principal,
+    actions: ["read", "history", "edit", "prompt"],
+  });
+  await owner.permissions.grant({
+    actorId,
+    principal: runtime,
+    actions: ["read", "publish." + initial.revision],
+  });
+  const run = await shared.submit("Add priorities");
+  const result = await editor.runs.wait(actorId, run.id, AbortSignal.timeout(5000));
+
+  assert.equal(result.status, "completed", result.output);
+  const published = await board.get();
+  const canCycle = async (client) =>
+    (await client.api.list(actorId)).some((method) => method.name === "board.cyclePriority");
+
+  assert.equal(published.state.release.version, 1);
+  assert.equal(published.state.cards.length, initial.state.cards.length);
+  assert.deepEqual(await Promise.all(clients.map(canCycle)), [true, true, true, true, false]);
+  for (const snapshot of received) assert.deepEqual(snapshot, published);
+
+  const id = initial.state.cards[0].id;
+
+  await shared.call("cyclePriority", { id });
+  const restored = await board.call("rollback", { version: 1 });
+
+  assert.equal(restored.state.cards[0].priority, "High");
+  assert.deepEqual(await Promise.all(clients.map(canCycle)), [false, false, false, false, false]);
+  for (const snapshot of received) assert.deepEqual(snapshot, restored);
 }
 
 async function verifyPreviewIsolation(evaluate) {
