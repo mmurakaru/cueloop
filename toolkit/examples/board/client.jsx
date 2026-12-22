@@ -7,6 +7,7 @@ import {
   Cards,
   Composer,
   Entry,
+  Icon,
   PaneTools,
   SessionTree,
   Sheet,
@@ -45,9 +46,25 @@ function Login({ onConnect }) {
   );
 }
 
+function authorLabel(author, principal, members) {
+  if (author.type === principal.type && author.id === principal.id) return "You";
+
+  if (author.type === "agent") return "Agent";
+
+  if (author.type === "service") return "Service " + author.id.slice(0, 8);
+
+  return author.id === "owner" ? "Owner" : "Member " + members.get(author.id);
+}
+
 function Transcript({ session, principal, actors, open, onPreview }) {
   const log = useRef(null);
   const messages = session.state.messages;
+  const members = new Map();
+
+  for (const { author } of messages) {
+    if (author.type === "human" && author.id !== "owner" && !members.has(author.id))
+      members.set(author.id, members.size + 1);
+  }
 
   useEffect(() => {
     if (messages.length) log.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
@@ -57,20 +74,11 @@ function Transcript({ session, principal, actors, open, onPreview }) {
     <div id="messages" role="log" aria-label="Messages" ref={log}>
       {messages.map((message) => {
         const author = message.author;
-        const mine = author.id === principal.id && author.type === principal.type;
         const attachment = actors.get(message.attachmentId);
 
         return (
           <article key={message.id}>
-            <strong>
-              {mine
-                ? "You"
-                : author.type === "agent"
-                  ? "Agent"
-                  : author.id === "owner"
-                    ? "Owner"
-                    : author.id.slice(0, 8)}
-            </strong>
+            <strong title={author.id}>{authorLabel(author, principal, members)}</strong>
             <p>{message.body}</p>
             {onPreview &&
               author.type === "agent" &&
@@ -338,19 +346,17 @@ function Workspace({ client, disconnect, report, drafts }) {
         {!chat && session && narrow && (
           <Action icon="back" aria-label="Back to chat" onPress={() => open(sessionId)} />
         )}
-        <h1 id={"pane-" + actor.id} tabIndex={-1}>
+        {!chat && <Icon name="board" />}
+        <h1 id={"pane-" + actor.id} title={actor.state.title} tabIndex={-1}>
           {actor.state.title}
         </h1>
         {count !== undefined && <small>{count} online</small>}
         {owner && (
           <Action
-            data-share="true"
             icon="share"
             aria-label={"Share " + actor.state.title}
             onPress={() => setDialog({ share: actor.id })}
-          >
-            Share
-          </Action>
+          />
         )}
         {!narrow && (
           <PaneTools
@@ -597,6 +603,16 @@ function Application() {
 
 createRoot(document.getElementById("root")).render(<Application />);
 
+function attachmentItem(actor) {
+  const { id, state } = actor;
+
+  if (actor.kind !== "board") return { id, title: state.title };
+
+  const done = state.cards.filter((card) => card.status === "Done").length;
+
+  return { id, title: state.title, progress: { done, total: state.cards.length } };
+}
+
 function treeItems(sessions, actors, boards) {
   const items = sessions.map((item) => ({
     id: item.id,
@@ -604,12 +620,11 @@ function treeItems(sessions, actors, boards) {
     boards: item.state.messages
       .map((message) => actors.get(message.attachmentId))
       .filter(Boolean)
-      .map((child) => ({ id: child.id, title: child.state.title })),
+      .map(attachmentItem),
   }));
   const attached = new Set(items.flatMap((item) => item.boards.map((child) => child.id)));
 
-  for (const item of boards)
-    if (!attached.has(item.id)) items.push({ id: item.id, title: item.state.title });
+  for (const item of boards) if (!attached.has(item.id)) items.push(attachmentItem(item));
 
   return items;
 }

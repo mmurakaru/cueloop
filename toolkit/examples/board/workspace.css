@@ -129,8 +129,8 @@ p {
   display: flex;
   overflow: hidden;
   background: var(--rail);
-  padding: 7px;
-  gap: 7px;
+  padding: 6px;
+  gap: 6px;
 }
 .stage {
   flex: 1;
@@ -143,24 +143,33 @@ aside,
 }
 aside {
   background: var(--rail);
-  padding: 10px 6px;
-  width: 232px;
+  padding: 8px 4px;
+  width: 224px;
   flex: none;
 }
 .pane {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 13px;
   corner-shape: squircle;
   container-type: size;
   overflow: auto;
 }
+.stage:has(.pane:focus-within) .pane:not(:focus-within) {
+  background: color-mix(in srgb, var(--rail) 55%, var(--paper));
+}
 .pane:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 65%, var(--line));
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
   box-shadow: inset 0 0 0 1px var(--selected);
 }
-.pane:focus-within header {
-  background: color-mix(in srgb, var(--selected) 48%, transparent);
+.react-aria-Tooltip {
+  max-width: min(260px, 90vw);
+  background: var(--ink);
+  color: var(--paper);
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 .divider {
   width: 7px;
@@ -190,24 +199,42 @@ header button {
 }
 
 aside .brand {
-  margin: 0 10px 26px;
+  margin: 0 10px 16px;
+  font-size: 17px;
 }
 aside button {
   justify-content: flex-start;
 }
-#create,
 #start,
-#messages button,
-header button[data-share] {
+#messages button {
   border: 1px solid var(--line);
   background: var(--paper);
   box-shadow: 0 1px 2px #12102608;
 }
+aside .react-aria-SearchField {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 11px;
+  border-radius: 9px;
+  color: var(--subtle);
+}
+aside .react-aria-SearchField:focus-within {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
 #search {
   width: 100%;
+  padding: 8px 0;
   background: transparent;
-  border-color: transparent;
-  margin-top: 8px;
+  border: none;
+  outline: none;
+}
+#search::placeholder {
+  color: var(--subtle);
+}
+aside h2 {
+  margin: 16px 10px 4px;
 }
 nav {
   flex: 1;
@@ -216,14 +243,14 @@ nav {
 }
 .react-aria-TreeItem {
   cursor: pointer;
-  border-radius: 9px;
-}
-.react-aria-TreeItem {
+  border: 1px solid transparent;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 38px;
-  padding: 3px 8px;
+  min-height: 34px;
+  padding: 2px 8px;
+  margin: 1px 0;
 }
 .react-aria-TreeItem span,
 h1 {
@@ -236,16 +263,37 @@ h1 {
   margin-left: auto;
 }
 .react-aria-TreeItem[aria-level="2"] {
-  padding-left: 24px;
+  padding-left: 25px;
   color: var(--subtle);
   font-size: 13px;
+}
+.progress {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--subtle);
+  background: var(--rail);
+  font-variant-numeric: tabular-nums;
 }
 .react-aria-TreeItem[data-hovered] {
   background: var(--line);
 }
 .react-aria-TreeItem[data-selected] {
-  background: var(--selected);
+  background: var(--paper);
+  border-color: var(--line);
+  box-shadow: 0 1px 3px #15152412;
+  color: var(--ink);
+  font-weight: 600;
+}
+.react-aria-TreeItem[data-selected] > svg,
+header > svg {
   color: var(--accent);
+}
+.react-aria-TreeItem > svg,
+header svg {
+  width: 15px;
+  height: 15px;
 }
 
 #settings {
@@ -259,17 +307,37 @@ main {
 header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 64px;
-  border-bottom: 1px solid var(--line);
-  padding: 0 20px;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 7px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
 }
 header h1 {
   flex: 1;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
 }
-header button[data-share] {
-  font-size: 13px;
-  padding: 6px 11px;
+header > svg {
+  margin-inline: 5px 2px;
+}
+header small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+header small::before,
+.cards article::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: light-dark(#368362, #74c59c);
+}
+header button {
+  flex: none;
 }
 .empty #chat {
   flex: none;
@@ -309,15 +377,15 @@ header button[data-share] {
 }
 #messages,
 #composer {
-  width: min(720px, 100% - 44px);
+  width: min(720px, 100% - 32px);
   margin: 0 auto;
 }
 #messages article {
-  padding: 13px 0;
+  padding: 9px 0;
   overflow-wrap: anywhere;
 }
 #messages article + article {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
 }
 #messages strong {
   color: var(--accent);
@@ -339,7 +407,7 @@ header button[data-share] {
   border-radius: 18px;
   border: 1px solid var(--line);
   box-shadow: 0 4px 20px #21184c0b;
-  margin: 14px auto 24px;
+  margin: 12px auto 16px;
 }
 #composer:focus-within {
   border-color: var(--accent);
@@ -385,21 +453,35 @@ label {
 
 .cards {
   overflow: auto;
-  padding: 0 18px 20px;
+  padding: 0 14px 14px;
 }
 .cards h2 {
-  margin: 18px 0 10px;
+  margin: 14px 0 6px;
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 7px;
+}
+.cards h2 span {
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--rail);
+  font-variant-numeric: tabular-nums;
+}
+.cards article[data-status="Todo"]::before {
+  background: transparent;
+  border: 1px solid var(--subtle);
+}
+.cards article[data-status="Doing"]::before {
+  background: var(--accent);
 }
 .cards article {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px;
-  margin-bottom: 8px;
-  border-radius: 12px;
+  padding: 6px 9px;
+  margin-bottom: 5px;
+  border-radius: 10px;
   background: var(--paper);
   border: 1px solid var(--line);
   overflow-wrap: anywhere;
@@ -435,7 +517,7 @@ label {
 }
 
 .add {
-  padding: 18px 18px 0;
+  padding: 6px 14px 0;
 }
 .add input {
   flex: 1;
@@ -528,7 +610,18 @@ code {
     width: 198px;
   }
 }
+.cards article > button {
+  min-width: 32px;
+}
 @media (max-width: 760px) {
+  .pane header {
+    min-height: 48px;
+  }
+  .pane header button,
+  .cards article > button {
+    min-width: 38px;
+    min-height: 38px;
+  }
   #workspace {
     padding: 4px;
   }
@@ -537,11 +630,6 @@ code {
   }
 }
 @container (max-width:560px) {
-  header {
-    padding: 0 8px;
-    gap: 5px;
-    min-height: 54px;
-  }
   #composer,
   #messages {
     width: calc(100% - 24px);
@@ -549,6 +637,8 @@ code {
   #composer {
     margin-bottom: 12px;
   }
+}
+@container (max-width:400px) {
   header small {
     display: none;
   }
@@ -562,11 +652,6 @@ code {
   }
 }
 @container (max-width:400px) {
-  header button[data-share] {
-    font-size: 0;
-    gap: 0;
-    padding: 4px;
-  }
   .pane-tools button {
     min-width: 25px;
     padding: 3px;
@@ -625,7 +710,7 @@ header small {
 .evolution {
   font-size: 13px;
   color: var(--subtle);
-  padding: 10px 18px;
+  padding: 5px 14px;
   max-height: 34vh;
   overflow: auto;
 }
@@ -674,7 +759,7 @@ header small {
 
 .boardPrompt {
   display: flex;
-  padding: 8px 18px;
+  padding: 4px 14px;
   gap: 10px;
 }
 .boardPrompt input {
@@ -740,6 +825,9 @@ header small {
   }
 }
 @media (forced-colors: active) {
+  #search:focus-visible {
+    outline: 2px solid Highlight;
+  }
   [data-focus-visible],
   :focus-visible {
     outline-color: Highlight;
@@ -756,16 +844,6 @@ header small {
 }
 .cards {
   flex: 1;
-}
-.pane header {
-  min-height: 50px;
-  padding: 0 10px;
-}
-.pane header h1 {
-  font-size: 15px;
-}
-.pane header button {
-  flex: none;
 }
 .pane .activity:empty {
   display: none;

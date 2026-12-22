@@ -49,6 +49,34 @@ export const Sessions: Story = {
     );
   },
 };
+export const BoardProgress: Story = {
+  render: () => (
+    <aside>
+      <SessionTree
+        selected="checklist"
+        onOpen={() => {}}
+        items={[{ id: "checklist", title: "Launch checklist", progress: { done: 1, total: 4 } }]}
+      />
+    </aside>
+  ),
+  play: async ({ canvas }) => {
+    const row = canvas.getByRole("row", { name: "Launch checklist, 1 of 4 cards done" });
+
+    await expect(row).toHaveTextContent("1/4");
+  },
+};
+
+export const PaneAction: Story = {
+  render: () => <Action icon="maximize" aria-label="Maximize pane" />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.tab();
+    await expect(canvas.getByRole("button", { name: "Maximize pane" })).toHaveFocus();
+    await expect(await screen.findByRole("tooltip")).toHaveTextContent("Maximize pane");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  },
+};
+
 export const Settings: Story = {
   play: async ({ canvas, userEvent }) => {
     const trigger = canvas.getByRole("button", { name: "Settings" });

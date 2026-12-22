@@ -5,6 +5,7 @@ import { Icon } from "./controls";
 interface Item {
   id: string;
   title: string;
+  progress?: { done: number; total: number };
 }
 export interface SessionItem extends Item {
   boards?: Item[];
@@ -24,14 +25,29 @@ export function SessionTree({ items, selected, onOpen }: TreeProps) {
   const parents = filtered.filter((item) => item.boards?.length).map((item) => item.id);
   const expanded = parents.filter((id) => search || !folded.has(id));
 
-  function row({ id, title, boards }: SessionItem) {
+  function row({ id, title, boards, progress }: SessionItem) {
+    const description =
+      progress && progress.total > 0
+        ? progress.done + " of " + progress.total + " cards done"
+        : undefined;
+
     return (
-      <TreeItem key={id} id={id} textValue={title}>
+      <TreeItem
+        key={id}
+        id={id}
+        textValue={title}
+        aria-label={description ? title + ", " + description : undefined}
+      >
         <TreeItemContent>
           {({ isExpanded, hasChildItems }) => (
             <>
               <Icon name={boards ? "chat" : "board"} />
-              <span>{title}</span>
+              <span title={title}>{title}</span>
+              {progress && progress.total > 0 && (
+                <small className="progress" aria-hidden="true" title={description}>
+                  {progress.done}/{progress.total}
+                </small>
+              )}
               {hasChildItems && (
                 <Button slot="chevron" aria-label={"Boards in " + title} isDisabled={!!search}>
                   <Icon name={isExpanded ? "collapse" : "expand"} />
@@ -48,6 +64,7 @@ export function SessionTree({ items, selected, onOpen }: TreeProps) {
   return (
     <>
       <SearchField aria-label="Search sessions" value={query} onChange={setQuery}>
+        <Icon name="search" />
         <Input id="search" placeholder="Search sessions" />
       </SearchField>
       <h2>Sessions</h2>
