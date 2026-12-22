@@ -30,7 +30,7 @@ export function Cards({ cards, groups, editable, onMove, onCycle }: CardsProps) 
               <span>{group.length}</span>
             </h2>
             {group.map((card) => (
-              <article key={card.id} aria-label={card.title}>
+              <article key={card.id} aria-label={card.title} data-status={card.status}>
                 <span>{card.title}</span>
                 <Choice
                   label={"Status of " + card.title}
@@ -45,9 +45,7 @@ export function Cards({ cards, groups, editable, onMove, onCycle }: CardsProps) 
                     isDisabled={!editable}
                     aria-label={"Change priority of " + card.title}
                     onPress={() => onCycle(card.id)}
-                  >
-                    Priority
-                  </Action>
+                  />
                 )}
               </article>
             ))}

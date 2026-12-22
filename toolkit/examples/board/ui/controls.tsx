@@ -15,12 +15,15 @@ const paths = {
   back: "M21 12H3m7-7-7 7 7 7",
   expand: "m9 6 6 6-6 6",
   collapse: "m6 9 6 6 6-6",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
   chat: "M3 5h18v13H9l-6 4z",
 };
 
 import { useState, type ReactNode } from "react";
 import {
   Button,
+  Tooltip,
+  TooltipTrigger,
   type ButtonProps,
   Dialog,
   Heading,
@@ -50,11 +53,21 @@ export function Action({
   children,
   ...properties
 }: Omit<ButtonProps, "children"> & { icon?: IconName; children?: ReactNode }) {
-  return (
+  const button = (
     <Button {...properties}>
       {icon && <Icon name={icon} />}
       {children}
     </Button>
+  );
+  const label = properties["aria-label"];
+
+  if (!icon || children || !label) return button;
+
+  return (
+    <TooltipTrigger delay={450}>
+      {button}
+      <Tooltip placement="bottom">{label}</Tooltip>
+    </TooltipTrigger>
   );
 }
 
