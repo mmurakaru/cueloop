@@ -7,6 +7,18 @@ interface TestMutationGate {
   processed: TestMutationPhase;
 }
 
+/**
+ * Zero acknowledges stored results with its own background push. It can arrive right after a test
+ * asks to pause the next mutation, so it must not take the gate.
+ */
+function isResultCleanup(body: ArrayBuffer): boolean {
+  const { mutations } = JSON.parse(new TextDecoder().decode(body)) as {
+    mutations?: { name?: string }[];
+  };
+
+  return !!mutations?.length && mutations.every(({ name }) => name === "_zero_cleanupResults");
+}
+
 export function createTestSyncMutationProxy(authorityURL: string) {
   let pending: TestMutationGate | undefined;
   const active = new Set<TestMutationGate>();
@@ -14,14 +26,16 @@ export function createTestSyncMutationProxy(authorityURL: string) {
     hostname: "0.0.0.0",
     port: 0,
     async fetch(request) {
-      const gate = pending;
-
-      pending = undefined;
-
-      if (gate) active.add(gate);
+      let gate: TestMutationGate | undefined;
 
       try {
         const body = await request.arrayBuffer();
+
+        if (pending && !isResultCleanup(body)) {
+          gate = pending;
+          pending = undefined;
+          active.add(gate);
+        }
 
         if (gate) {
           gate.received.resolve();
