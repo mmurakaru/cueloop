@@ -15,8 +15,8 @@
     "@cueloop/client": "0.1.0-alpha.125",
     "@cueloop/daemon": "0.1.0-alpha.125",
     "@cueloop/schema": "0.1.0-alpha.125",
-    "@opentui/core": "^0.9.18",
-    "@opentui/react": "^0.9.18",
+    "@opentui/core": "^0.9.19",
+    "@opentui/react": "^0.9.19",
     "react": "^19.3.1",
     "ssh2": "^1.17.0",
     "valibot": "^1.6.0"
