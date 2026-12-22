@@ -4,6 +4,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createCueloop } from "@90percent/cueloop";
 import { createServer } from "@90percent/cueloop/server";
+import { kundi } from "@90percent/cueloop/kundi";
+import { workspaceAgent } from "./priority.js";
 import { board } from "./actor.js";
 
 const directory = process.env.CUELOOP_HOME ?? join(homedir(), ".cueloop", "workspace");
@@ -24,10 +26,16 @@ async function start() {
     port: Number(process.env.PORT ?? 4173),
     ownerToken: await readFile(keyPath, "utf8"),
     actors: [board],
-    page: await readFile(new URL("../../dist/workspace.html", import.meta.url), "utf8"),
-    execute: async () => {
-      throw new Error("Agent execution is disabled in this workspace");
-    },
+    page: (await readFile(new URL("../../dist/workspace.html", import.meta.url), "utf8")).replace(
+      'data-agent="example"',
+      process.env.CUELOOP_MODEL ? 'data-agent="kundi"' : 'data-agent="example"',
+    ),
+    agent: (store, dataDirectory) =>
+      workspaceAgent(
+        process.env.CUELOOP_MODEL
+          ? kundi({ model: process.env.CUELOOP_MODEL })(store, dataDirectory)
+          : undefined,
+      ),
   });
   const connection = {
     ...host.connection,

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { createInterface } from "node:readline";
+import { execFile, spawn } from "node:child_process";
 import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -47,15 +48,16 @@ test("a clean install opens a board and preserves a card across host restarts", 
     join(project, "imports.js"),
     [
       'export { createCueloop } from "@90percent/cueloop";',
-      'export { createServer } from "@90percent/cueloop/server";',
+      'export { createServer,evaluatePreview } from "@90percent/cueloop/server";',
       'export { createSyncTextState } from "@90percent/cueloop/sync";',
       'export { kundi } from "@90percent/cueloop/kundi";',
     ].join("\n"),
   );
-  const { createCueloop, createServer, createSyncTextState, kundi } = await import(
+  const { createCueloop, createServer, evaluatePreview, createSyncTextState, kundi } = await import(
     moduleUrl("imports.js")
   );
   const { board } = await import(moduleUrl("board/actor.js"));
+  const { workspaceAgent } = await import(moduleUrl("board/priority.js"));
   const options = { actors: [board], agent: kundi(), directory: join(project, "data"), port: 0 };
 
   assert.equal(createSyncTextState("Hello").text, "Hello");
@@ -96,7 +98,16 @@ test("a clean install opens a board and preserves a card across host restarts", 
   );
 
   assert.deepEqual(JSON.parse(result), saved);
+  await verifyDiscovery(reader, project);
   await verifySharedSession(reader, sessionId, createCueloop);
+  await verifyPreviewIsolation(evaluatePreview);
+  const previewHost = {
+    ...options,
+    execute: workspaceAgent(),
+    directory: join(project, "preview"),
+  };
+
+  await verifyPublication(previewHost, createServer, createCueloop);
 });
 
 async function verifySharedSession(owner, sessionId, connect) {
@@ -173,4 +184,133 @@ async function verifySharedSession(owner, sessionId, connect) {
   await assert.rejects(denied.actors.get("launch").call("addCard", { title: "Task 1" }, "add"), {
     code: "forbidden",
   });
+}
+
+async function verifyPreviewIsolation(evaluate) {
+  const signal = AbortSignal.timeout(3000);
+
+  await assert.rejects(evaluate("() => process.env", [], signal), { code: "preview_denied" });
+  await assert.rejects(evaluate("() => fetch('https://example.invalid')", [], signal), {
+    code: "preview_denied",
+  });
+  const cancellation = new AbortController();
+  const runaway = evaluate("() => {while(true){}}", [], cancellation.signal);
+
+  cancellation.abort();
+  await assert.rejects(runaway, { name: "AbortError" });
+  await assert.rejects(evaluate("() => {while(true){}}", [], signal), { code: "preview_denied" });
+}
+
+async function verifyPublication(options, start, connect) {
+  const actorId = "release";
+  const canCycle = async (client) =>
+    (await client.api.list(actorId)).some((method) => method.name === "board.cyclePriority");
+
+  {
+    using host = await start(options);
+    using client = await connect(host.connection);
+    const board = await client.actors.create("board", { id: actorId });
+    const saved = await board.call("addCard", { title: "Review" });
+    const preview = async () => {
+      const run = await board.submit("Add priorities");
+      const result = await client.runs.wait(actorId, run.id, AbortSignal.timeout(5000));
+
+      assert.equal(result.status, "completed", result.output);
+
+      return JSON.parse(result.output);
+    };
+    const plan = await preview();
+
+    assert.deepEqual(plan.priorities, ["Normal"]);
+    assert.deepEqual(await board.get(), saved);
+    assert.equal(await canCycle(client), false);
+    await assert.rejects(board.call("publish", { ...plan, priorities: ["Low"] }), {
+      code: "conflict",
+    });
+    const edited = await board.call("addCard", { title: "Publish" });
+
+    await assert.rejects(board.call("publish", plan));
+    assert.deepEqual(await board.get(), edited);
+    await client.permissions.grant({
+      actorId,
+      principal: { type: "agent", id: "runtime" },
+      actions: ["read", "publish." + edited.revision],
+    });
+    await preview();
+    assert.equal(await canCycle(client), true);
+    const changed = await board.call("cyclePriority", { id: saved.state.cards[0].id }, "cycle");
+
+    assert.equal(changed.state.cards[0].priority, "High");
+    assert.deepEqual(
+      await board.call("cyclePriority", { id: saved.state.cards[0].id }, "cycle"),
+      changed,
+    );
+    await board.call("addCard", { title: "After publication" });
+    await board.call("rollback", { version: 1 });
+    await assert.rejects(board.call("cyclePriority", { id: saved.state.cards[0].id }), {
+      code: "method_not_found",
+    });
+  }
+  using restarted = await start(options);
+  using reader = await connect(restarted.connection);
+  const restored = await reader.actors.get(actorId).get();
+
+  assert.equal(await canCycle(reader), false);
+  assert.equal(restored.state.cards[0].priority, "High");
+  assert.equal(restored.state.cards[2].title, "After publication");
+  assert.equal((await reader.events.list(actorId)).at(-1).method, "board.rollback");
+}
+
+async function verifyDiscovery(client, project) {
+  const executable = join(project, "node_modules/.bin/cueloop");
+  const environment = {
+    ...process.env,
+    CUELOOP_TOKEN: client.connection.token,
+    CUELOOP_URL: client.connection.url,
+  };
+  const options = { cwd: project, env: environment };
+  const description = await client.api.describe("board.addCard");
+  const { stdout } = await execute(
+    executable,
+    ["api", "describe", "board.addCard", "--json"],
+    options,
+  );
+
+  assert.deepEqual(JSON.parse(stdout), description);
+  const child = spawn(executable, ["mcp"], {
+    ...options,
+    stdio: ["pipe", "pipe", "inherit"],
+    timeout: 10000,
+  });
+  const messages = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+
+  async function request(id, method, parameters) {
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params: parameters }) + "\n");
+    const { value } = await messages.next();
+    const response = JSON.parse(value);
+
+    assert.equal(response.id, id);
+    assert.equal(response.error, undefined);
+
+    return response.result;
+  }
+  try {
+    await request(1, "initialize", {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "consumer", version: "1.0.0" },
+    });
+    child.stdin.write(
+      JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n",
+    );
+    const response = await request(2, "tools/call", {
+      name: "cueloop_describe",
+      arguments: { method: "board.addCard" },
+    });
+
+    assert.deepEqual(JSON.parse(response.content[0].text), description);
+  } finally {
+    child.stdin.end();
+    child.kill();
+  }
 }

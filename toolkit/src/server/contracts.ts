@@ -67,7 +67,12 @@ export function json(value: Json): string {
 export function schemaOf(schema: v.GenericSchema): Fields {
   return JSON.parse(JSON.stringify(toJsonSchema(schema, { errorMode: "ignore" })));
 }
-export type Context = { principal: Principal; actorId: string; operationId: string };
+export type Context = {
+  revision: number;
+  principal: Principal;
+  actorId: string;
+  operationId: string;
+};
 export type Definition = {
   name: string;
   version: number;
@@ -76,6 +81,8 @@ export type Definition = {
   methods: Record<
     string,
     {
+      requiresPreview?: boolean;
+      available?: (state: Fields) => boolean;
       description: string;
       permission: string;
       args: v.GenericSchema<unknown, Fields>;
@@ -95,6 +102,8 @@ export function defineActor<S extends Fields>(config: {
   function method<A extends Fields>(
     name: string,
     options: {
+      requiresPreview?: boolean;
+      available?: (state: S) => boolean;
       description: string;
       permission?: string;
       args: v.GenericSchema<unknown, A>;
@@ -108,6 +117,9 @@ export function defineActor<S extends Fields>(config: {
 
     definition.methods[name] = {
       ...options,
+      available: options.available
+        ? (state) => options.available!(decode(config.state, state))
+        : undefined,
       permission: options.permission ?? "edit",
       apply(state, input, context) {
         const draft = decode(config.state, state);

@@ -52,6 +52,8 @@ export const protocolVersion = 1;
 export type Run = {
   id: string;
   actorId: string;
+  requester: Principal;
+  prompt: string;
   status: "queued" | "executing" | "completed" | "failed" | "cancelled" | "recovery-required";
   output?: string;
 };

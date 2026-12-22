@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { createAccess } from "./access.js";
 import { kundi, type Executor } from "./executor.js";
 import { createRuns } from "./runs.js";
@@ -64,6 +65,33 @@ export function createEngine(
 
     return definition;
   }
+  const conditional = new Map<string, { kind: string; available: (state: Fields) => boolean }>();
+
+  function checkMethod(
+    actor: Snapshot,
+    definition: Definition,
+    method: Definition["methods"][string],
+    input: Fields,
+  ) {
+    if (actor.kind !== definition.name || actor.version !== definition.version)
+      reject("wrong_kind", "Actor type or version mismatch");
+
+    if (method.available && !method.available(actor.state))
+      reject("method_not_found", "Method unavailable");
+
+    if (!method.requiresPreview) return;
+
+    const runId = decode(identifier, input.runId ?? null);
+    const row = database
+      .query<{ data: string }, [string, string, number]>(
+        "SELECT data FROM previews WHERE run=? AND actor=? AND revision=?",
+      )
+      .get(runId, actor.id, actor.revision);
+
+    if (!row || !isDeepStrictEqual(decode(method.args, JSON.parse(row.data)), input))
+      reject("conflict", "Create a fresh preview for this revision");
+  }
+
   function define(definition: Definition) {
     v.parse(identifier, definition.name);
 
@@ -76,6 +104,9 @@ export function createEngine(
 
       const name = definition.name + "." + key;
 
+      if (method.available)
+        conditional.set(name, { kind: definition.name, available: method.available });
+
       register(
         contract(
           name,
@@ -87,14 +118,14 @@ export function createEngine(
           (caller, input) => {
             const actor = store.read(input.actorId);
 
-            if (actor.kind !== definition.name || actor.version !== definition.version)
-              reject("wrong_kind", "Actor type or version mismatch");
+            checkMethod(actor, definition, method, asFields(input.args));
 
             if (input.expectedRevision !== undefined && input.expectedRevision !== actor.revision)
               reject("conflict", "Refresh the actor before editing");
 
             const state = method.apply(actor.state, asFields(input.args), {
               principal: caller,
+              revision: actor.revision,
               actorId: actor.id,
               operationId: input.operationId,
             });
@@ -107,10 +138,27 @@ export function createEngine(
       );
     }
   }
-  function visible(caller: Principal) {
+  function visible(caller: Principal, actorId?: string) {
     return [...handlers.values()]
       .map((item) => item.info)
-      .filter((method) => access.discover(caller, method));
+      .filter((method) => {
+        if (!access.discover(caller, method)) return false;
+
+        const condition = conditional.get(method.name);
+
+        if (!condition) return true;
+
+        const actors = database
+          .query<{ id: string }, [string]>("SELECT id FROM actors WHERE kind=?")
+          .all(condition.kind);
+
+        return actors.some(
+          ({ id }) =>
+            (!actorId || id === actorId) &&
+            access.allows(caller, id, method.permission) &&
+            condition.available(store.read(id).state),
+        );
+      });
   }
   register(
     contract(
@@ -128,10 +176,10 @@ export function createEngine(
       "api.list",
       "List available contracts",
       "public",
-      v.strictObject({}),
+      v.strictObject({ actorId: v.optional(identifier) }),
       v.array(methodSchema),
       {},
-      visible,
+      (caller, input) => visible(caller, input.actorId),
     ),
   );
   register(
@@ -236,6 +284,33 @@ export function createEngine(
     (caller, id) => access.allows(caller, id, "prompt"),
     save,
     notify,
+    (actor, publication, operationId) => {
+      const runtime = { type: "agent", id: "runtime" } as const;
+      const method = definitionOf(actor.kind).methods.publish;
+
+      if (
+        !method ||
+        method.permission !== "publish" ||
+        !access.allows(runtime, actor.id, "publish." + actor.revision)
+      )
+        return;
+
+      const input = decode(method.args, publication);
+
+      checkMethod(actor, definitionOf(actor.kind), method, input);
+      const state = method.apply(actor.state, input, {
+        principal: runtime,
+        actorId: actor.id,
+        operationId,
+        revision: actor.revision,
+      });
+
+      return store.save(
+        { ...actor, state, revision: actor.revision + 1 },
+        actor.kind + ".publish",
+        runtime,
+      );
+    },
   );
 
   runs.register(register);
@@ -308,7 +383,12 @@ export function createEngine(
 
       for (const change of pending.splice(0)) notify(change);
 
-      if (name === "session.prompt" || name === "run.cancel" || name.startsWith("permission."))
+      if (
+        name === "actor.prompt" ||
+        name === "session.prompt" ||
+        name === "run.cancel" ||
+        name.startsWith("permission.")
+      )
         runs.pump();
 
       return result;

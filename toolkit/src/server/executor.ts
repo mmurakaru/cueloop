@@ -1,10 +1,12 @@
 import * as v from "valibot";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Principal } from "../protocol.js";
+import type { Principal, Snapshot, Fields } from "../protocol.js";
 import type { Store } from "./store.js";
 
 export interface Execution {
+  readonly snapshot: Snapshot;
+  readonly progress: (message: string) => void;
   readonly actorId: string;
   readonly principal: Principal;
   readonly runId: string;
@@ -12,7 +14,9 @@ export interface Execution {
   readonly signal: AbortSignal;
   readonly approve: (input: { command: string; directory: string }) => Promise<boolean>;
 }
-export type Executor = (input: Execution) => Promise<string>;
+export type Executor = (
+  input: Execution,
+) => Promise<string | { output: string; publication: Fields }>;
 export function kundi(options: { model?: string } = {}) {
   return (store: Store, directory: string): Executor =>
     createKundiExecutor(store, directory, options.model);
@@ -51,6 +55,7 @@ function createKundiExecutor(store: Store, directory: string, model?: string): E
       model,
       provider: previous?.provider,
       sessionId: previous?.session,
+      onText: input.progress,
       approveShell: input.approve,
     });
 

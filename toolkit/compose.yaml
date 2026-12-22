@@ -2,13 +2,29 @@ services:
   workspace:
     build: .
     init: true
+    environment:
+      - CUELOOP_MODEL
+      - CUELOOP_PUBLIC_URL
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4173/').then(response => process.exit(response.ok ? 0 : 1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     ports:
       - "127.0.0.1:4173:4173"
     volumes:
       - workspace:/data
+      - agent:/home/node/.kundi
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
 volumes:
+  agent:
   workspace:

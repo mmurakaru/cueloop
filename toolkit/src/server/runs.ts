@@ -1,6 +1,8 @@
 import {
   reject,
   type Change,
+  type Fields,
+  CueloopError,
   type Approval,
   type Principal,
   type Run,
@@ -14,6 +16,7 @@ import {
   operation,
   target,
   text,
+  json,
   type Handler,
 } from "./contracts.js";
 import { conversation } from "./builtins.js";
@@ -42,6 +45,8 @@ type Pending = { request: Approval; resolve: (allow: boolean) => void };
 const runSchema = v.object({
   id: identifier,
   actorId: identifier,
+  requester: principal,
+  prompt: text,
   status: statusSchema,
   output: v.optional(v.string()),
 });
@@ -54,7 +59,13 @@ const request = v.object({
 });
 
 function view(job: Job): Run {
-  const result = { id: job.id, actorId: job.actor, status: job.status };
+  const result = {
+    requester: job.caller,
+    prompt: job.prompt,
+    id: job.id,
+    actorId: job.actor,
+    status: job.status,
+  };
 
   return job.output === null ? result : { ...result, output: job.output };
 }
@@ -65,6 +76,7 @@ export function createRuns(
   allowed: (caller: Principal, actorId: string) => boolean,
   publish: (actor: Snapshot, method: string, caller: Principal) => void,
   notify: (change: Change) => void,
+  activate: (actor: Snapshot, publication: Fields, operationId: string) => Change | undefined,
 ) {
   const { database } = store;
   const active = new Map<string, AbortController>();
@@ -74,6 +86,7 @@ export function createRuns(
 
   database.exec(`
  CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,actor TEXT REFERENCES actors(id),caller TEXT,prompt TEXT,status TEXT,output TEXT);
+ CREATE TABLE IF NOT EXISTS previews(run TEXT PRIMARY KEY REFERENCES runs(id),actor TEXT REFERENCES actors(id),revision INTEGER,data TEXT);
  CREATE INDEX IF NOT EXISTS run_status ON runs(status,actor);
  UPDATE runs SET status='recovery-required' WHERE status='executing';
  `);
@@ -117,26 +130,62 @@ export function createRuns(
 
     return decision.promise;
   }
-  const complete = database.transaction((job: Job, caller: Principal, output: string) => {
-    if (find(job.id, job.actor).status !== "executing") return;
+  const complete = database.transaction(
+    (job: Job, caller: Principal, result: Awaited<ReturnType<Executor>>, baseRevision: number) => {
+      if (find(job.id, job.actor).status !== "executing") return;
 
-    if (!allowed(caller, job.actor)) return finish(job, "cancelled");
+      if (!allowed(caller, job.actor)) return finish(job, "cancelled");
 
-    const actor = store.read(job.actor);
-    const state = v.parse(conversation, actor.state);
-    const by: Principal = { type: "agent", id: "runtime" };
+      const actor = store.read(job.actor);
+      const output = v.parse(text, result instanceof Object ? result.output : result);
 
-    state.messages.push({ id: job.id, author: by, body: v.parse(text, output), replyTo: null });
-    const updated = { ...actor, state, revision: actor.revision + 1 };
+      if (actor.kind !== "session") {
+        if (result instanceof Object)
+          database.run("INSERT INTO previews VALUES(?,?,?,?)", [
+            job.id,
+            job.actor,
+            baseRevision,
+            json(result.publication),
+          ]);
 
-    finish(job, "completed", output);
+        const event =
+          result instanceof Object && actor.revision === baseRevision
+            ? activate(actor, result.publication, job.id)
+            : undefined;
 
-    return store.save(updated, "run.completed", by);
-  });
+        finish(job, "completed", output);
+
+        return event;
+      }
+
+      const state = v.parse(conversation, actor.state);
+      const by: Principal = { type: "agent", id: "runtime" };
+
+      state.messages.push({ id: job.id, author: by, body: v.parse(text, output), replyTo: null });
+      const updated = { ...actor, state, revision: actor.revision + 1 };
+
+      finish(job, "completed", output);
+
+      return store.save(updated, "run.completed", by);
+    },
+  );
 
   async function dispatch(job: Job, caller: Principal, controller: AbortController) {
     try {
+      const snapshot = store.read(job.actor);
+      const baseRevision = snapshot.revision;
+      let progress = "";
       const output = await execute({
+        snapshot,
+        progress(message) {
+          if (closed || controller.signal.aborted) return;
+
+          progress = (progress + message).slice(-4096);
+          database.run("UPDATE runs SET output=? WHERE id=? AND status='executing'", [
+            progress,
+            job.id,
+          ]);
+        },
         actorId: job.actor,
         principal: caller,
         runId: job.id,
@@ -147,11 +196,18 @@ export function createRuns(
 
       if (closed || controller.signal.aborted) return;
 
-      const event = complete(job, caller, output);
+      const event = complete(job, caller, output, baseRevision);
 
       if (event) notify(event);
-    } catch {
-      if (!closed && !controller.signal.aborted) finish(job, "failed");
+    } catch (error) {
+      if (!closed && !controller.signal.aborted)
+        finish(
+          job,
+          "failed",
+          error instanceof CueloopError
+            ? error.message
+            : "Execution failed. Check host configuration.",
+        );
     } finally {
       clear(job.id);
       active.delete(job.id);
@@ -205,6 +261,53 @@ export function createRuns(
     }
   }
   function register(add: (handler: Handler) => void) {
+    add(
+      contract(
+        "run.list",
+        "Inspect recent runs and live progress",
+        "read",
+        v.strictObject(target),
+        v.array(runSchema),
+        { actorId: "launch" },
+        (_, input) => {
+          const rows = database
+            .query<v.InferInput<typeof jobSchema>, [string]>(
+              "SELECT * FROM runs WHERE actor=? ORDER BY (status='executing') DESC, rowid DESC LIMIT 10",
+            )
+            .all(input.actorId);
+
+          return v.parse(v.array(jobSchema), rows).map(view);
+        },
+      ),
+    );
+    add(
+      contract(
+        "actor.prompt",
+        "Run a prompt against a shared actor",
+        "prompt",
+        v.strictObject({ ...target, ...operation, text }),
+        runSchema,
+        { ...example, text: "Group by priority" },
+        (caller, input) => {
+          const actor = store.read(input.actorId);
+
+          if (actor.kind === "session")
+            reject("wrong_kind", "Use session.prompt for conversations");
+
+          const id = crypto.randomUUID();
+
+          database.run("INSERT INTO runs VALUES(?,?,?,?,'queued',NULL)", [
+            id,
+            input.actorId,
+            JSON.stringify(caller),
+            input.text,
+          ]);
+
+          return view(find(id, input.actorId));
+        },
+        true,
+      ),
+    );
     add(
       contract(
         "session.prompt",

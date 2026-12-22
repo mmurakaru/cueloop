@@ -43,7 +43,10 @@ export async function createCueloop(source: Connection | { invite: string }) {
     const revision = (number: number) =>
       call<Snapshot>("actor.revision", { actorId, revision: number });
 
-    return { id: actorId, revision, get: read, call: invoke, share, subscribe, presence };
+    const submit = (text: string, operationId: string = crypto.randomUUID()) =>
+      call<Run>("actor.prompt", { actorId, text, operationId });
+
+    return { id: actorId, submit, revision, get: read, call: invoke, share, subscribe, presence };
   }
   async function create(
     kind: string,
@@ -73,7 +76,7 @@ export async function createCueloop(source: Connection | { invite: string }) {
   }
   const api = {
     call,
-    list: () => call<Method[]>("api.list"),
+    list: (actorId?: string) => call<Method[]>("api.list", actorId ? { actorId } : {}),
     describe: (name: string) => call<Method>("api.describe", { name }),
   };
   const server = { info: () => call<{ protocol: number; kinds: string[] }>("server.info") };
@@ -125,6 +128,7 @@ export async function createCueloop(source: Connection | { invite: string }) {
     decide: (id: string, allow: boolean) => call<boolean>("approval.decide", { id, allow }),
   };
   const runs = {
+    list: (actorId: string) => call<Run[]>("run.list", { actorId }),
     get: (actorId: string, id: string) => call<Run>("run.get", { actorId, id }),
     cancel: (actorId: string, id: string) =>
       call<Run>("run.cancel", { actorId, id, operationId: crypto.randomUUID() }),

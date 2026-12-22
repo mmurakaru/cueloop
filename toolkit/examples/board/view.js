@@ -6,6 +6,7 @@ const paths = {
   share: "M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2",
   send: "M12 20V4m-7 7 7-7 7 7",
   plus: "M12 5v14M5 12h14",
+  rotate: "M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 15 4M19 16a8 8 0 0 1-15-4",
   back: "M21 12H3m7-7-7 7 7 7",
   expand: "m9 6 6 6-6 6",
   collapse: "m6 9 6 6 6-6",
@@ -47,13 +48,17 @@ export function action(text, icon, click) {
   return button;
 }
 
-export function renderCards(cards, move) {
+export function renderCards(cards, move, cycle, groups) {
   const list = find("#cards");
 
   list.replaceChildren();
-  for (const status of ["Todo", "Doing", "Done"]) {
-    const group = cards.filter((card) => card.status === status);
-    const heading = element("h2", status);
+  for (const { key: status, label } of groups ??
+    (cycle ? ["High", "Normal", "Low"] : ["Todo", "Doing", "Done"]).map((key) => ({
+      key,
+      label: key,
+    }))) {
+    const group = cards.filter((card) => (cycle ? card.priority : card.status) === status);
+    const heading = element("h2", label);
 
     heading.append(element("span", String(group.length)));
     list.append(heading);
@@ -63,14 +68,17 @@ export function renderCards(cards, move) {
 
       select.setAttribute("aria-label", "Status of " + card.title);
       for (const option of ["Todo", "Doing", "Done"])
-        select.add(new Option(option, option, false, option === status));
+        select.add(new Option(option, option, false, option === card.status));
       select.addEventListener("change", () => {
         const next = select.value;
 
-        select.value = status;
+        select.value = card.status;
         move(card.id, next);
       });
       row.append(element("span", card.title), select);
+
+      if (cycle) row.append(action("Priority", "rotate", () => cycle(card.id)));
+
       list.append(row);
     }
   }

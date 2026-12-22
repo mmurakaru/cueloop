@@ -1,6 +1,8 @@
+import { createRunPanel } from "./runs.js";
 import { createCueloop } from "@90percent/cueloop";
 import { find, element, action, renderTree, renderCards } from "./view.js";
 
+const runs = createRunPanel(report);
 const workspace = find("#workspace");
 const draft = find("#draft");
 const theme = find("#theme");
@@ -24,9 +26,15 @@ function canEdit(id) {
 }
 
 function updateControls() {
+  const selected = permissions.get(activeBoard ?? current) ?? [];
+
+  find("#askAgent").hidden = !(selected.includes("owner") || selected.includes("prompt"));
+  find("#askAgent").textContent = activeBoard ? "Ask about board" : "Ask agent";
   find("#composer").hidden = !canEdit(current);
+  find("#boardPrompt").hidden =
+    !activeBoard || !(selected.includes("owner") || selected.includes("prompt"));
   find("#add").hidden = !canEdit(activeBoard);
-  for (const control of document.querySelectorAll("#cards select"))
+  for (const control of document.querySelectorAll("#cards select,#cards button"))
     control.disabled = !canEdit(activeBoard);
 }
 
@@ -140,12 +148,21 @@ function showBoard() {
   find("#close").hidden = !sessions.size;
   find("#boardMenu").hidden = !!sessions.size;
 
+  runs.show(client, current, board);
+
   if (!board) return;
 
   find("#boardTitle").textContent = board.state.title;
-  renderCards(board.state.cards, (id, status) => {
-    client.actors.get(board.id).call("moveCard", { id, status }).catch(report);
-  });
+  renderCards(
+    board.state.cards,
+    (id, status) => {
+      client.actors.get(board.id).call("moveCard", { id, status }).catch(report);
+    },
+    board.state.release
+      ? (id) => client.actors.get(board.id).call("cyclePriority", { id }).catch(report)
+      : undefined,
+    board.state.release?.groups,
+  );
 }
 
 function select(sessionId, boardId) {
@@ -156,7 +173,8 @@ function select(sessionId, boardId) {
   workspace.classList.remove("drawer");
   draft.value = drafts.get(current) ?? "";
   find("#send").disabled = !draft.value.trim();
-  find("#card").value = drafts.get(boardId) ?? "";
+  find("#request").value = drafts.get("prompt/" + activeBoard) ?? "";
+  find("#card").value = drafts.get(activeBoard) ?? "";
   tree();
   transcript();
   showBoard();
@@ -228,6 +246,7 @@ async function subscribe(id) {
       sessions.delete(id);
       boards.delete(id);
       drafts.delete(id);
+      drafts.delete("prompt/" + id);
       for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
       select(
         sessions.has(current) ? current : sessions.keys().next().value,
@@ -240,6 +259,7 @@ async function subscribe(id) {
 
 function reconnect(delay = 500) {
   connectionGeneration++;
+  runs.clear();
   clearTimeout(reconnectTimer);
   for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
   workspace.hidden = true;
@@ -273,7 +293,7 @@ async function connect(credentials) {
   sessionStorage.token = client.connection.token;
   const owner = client.principal.type === "human" && client.principal.id === "owner";
 
-  for (const selector of ["#create", "#start", "#attach", "#share", "#shareBoard"])
+  for (const selector of ["#askAgent", "#create", "#start", "#attach", "#share", "#shareBoard"])
     find(selector).hidden = !owner;
   await refresh();
   find("#login").hidden = true;
@@ -327,6 +347,11 @@ submit("#nameForm", async () => {
   find("#prompt").close();
 });
 
+find("#askAgent").addEventListener("click", () => {
+  draft.value = "/agent " + draft.value;
+  draft.focus();
+  draft.dispatchEvent(new Event("input"));
+});
 submit("#composer", async () => {
   const session = current;
   const text = draft.value.trim();
@@ -334,7 +359,12 @@ submit("#composer", async () => {
   if (!text) return;
 
   if (text.startsWith("/board ")) await createBoard(text.slice(7).trim());
-  else await client.sessions.get(session).send(text);
+  else if (text.startsWith("/agent ")) {
+    if (activeBoard) await client.actors.get(activeBoard).submit(text.slice(7));
+    else await client.sessions.get(session).submit(text.slice(7));
+
+    runs.show(client, current, boards.get(activeBoard));
+  } else await client.sessions.get(session).send(text);
 
   drafts.delete(session);
 
@@ -346,6 +376,23 @@ submit("#composer", async () => {
 });
 
 find("#card").addEventListener("input", () => drafts.set(activeBoard, find("#card").value));
+find("#request").addEventListener("input", () =>
+  drafts.set("prompt/" + activeBoard, find("#request").value),
+);
+submit("#boardPrompt", async () => {
+  const boardId = activeBoard;
+  const text = find("#request").value.trim();
+
+  if (!text) return;
+
+  await client.actors.get(boardId).submit(text);
+  drafts.delete("prompt/" + boardId);
+
+  if (activeBoard !== boardId) return;
+
+  find("#request").value = "";
+  runs.show(client, current, boards.get(boardId));
+});
 submit("#add", async () => {
   const boardId = activeBoard;
   const title = find("#card").value.trim();
@@ -380,7 +427,7 @@ async function share(actor) {
 
   if (generation !== invitationGeneration) return;
 
-  for (const { principal, actions } of grants) {
+  for (const { principal, actions, expiresAt } of grants) {
     const row = element("div");
     const revoke = element("button", "Revoke");
 
@@ -401,6 +448,37 @@ async function share(actor) {
       ),
       revoke,
     );
+
+    if (principal.type === "human" && actions.includes("edit")) {
+      const toggle = element(
+        "button",
+        actions.includes("prompt") ? "Stop prompts" : "Allow prompts",
+      );
+
+      toggle.addEventListener("click", async () => {
+        toggle.disabled = true;
+        try {
+          const next = actions.includes("prompt")
+            ? actions.filter((permission) => permission !== "prompt")
+            : [...actions, "prompt"];
+
+          await client.permissions.grant({
+            actorId: actor.id,
+            principal,
+            actions: next,
+            expiresAt,
+          });
+
+          if (generation === invitationGeneration && dialog.open) await share(actor);
+        } catch (error) {
+          report(error);
+        } finally {
+          toggle.disabled = false;
+        }
+      });
+      row.insertBefore(toggle, revoke);
+    }
+
     members.append(row);
   }
 

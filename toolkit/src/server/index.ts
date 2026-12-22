@@ -21,6 +21,7 @@ import { fields, asFields, decode, identifier, json, type Definition } from "./c
 import { createEngine } from "./engine.js";
 import { owner, secret, subject } from "./store.js";
 export { v };
+export { evaluatePreview } from "./preview.js";
 export { defineActor } from "./contracts.js";
 
 export interface ServerOptions {

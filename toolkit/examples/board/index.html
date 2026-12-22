@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-agent="example">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -59,6 +59,7 @@
           </div>
           <div id="messages" role="log"></div>
         </section>
+        <div id="activity" aria-live="polite"></div>
         <form id="composer">
           <textarea
             id="draft"
@@ -68,7 +69,8 @@
             placeholder="Write a message…"
           ></textarea>
           <footer>
-            <button type="button" id="attach" data-icon="board">New board</button>
+            <button type="button" id="attach" data-icon="board">New board</button
+            ><button type="button" id="askAgent">Ask agent</button>
             <button
               class="primary"
               data-icon="send"
@@ -87,6 +89,17 @@
           <small id="boardOnline" title="People on this board"></small
           ><button id="shareBoard" data-icon="share">Share</button>
         </header>
+        <section id="evolution" aria-live="polite"></section>
+        <form id="boardPrompt" hidden>
+          <input
+            id="request"
+            aria-label="Board prompt"
+            maxlength="16000"
+            placeholder="Ask about this board…"
+            required
+          />
+          <button class="primary" data-icon="send" aria-label="Send board prompt"></button>
+        </form>
         <form id="add">
           <input
             id="card"

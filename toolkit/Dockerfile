@@ -16,8 +16,8 @@ COPY --from=build /app/dist dist
 COPY package.json ./
 COPY examples examples
 COPY bin bin
-RUN mkdir /data && chown node:node /data && chmod 700 /data && chmod +x bin/cueloop.js && ln -s /app/bin/cueloop.js /usr/local/bin/cueloop
-ENV CUELOOP_HOME=/data CUELOOP_HOST=0.0.0.0
+RUN mkdir -p /data /home/node/.kundi && chown node:node /data /home/node/.kundi && chmod 700 /data && chmod +x bin/cueloop.js && ln -s /app/bin/cueloop.js /usr/local/bin/cueloop
+ENV XDG_CONFIG_HOME=/home/node/.kundi/config XDG_STATE_HOME=/home/node/.kundi/state CUELOOP_HOME=/data CUELOOP_HOST=0.0.0.0
 USER node
 EXPOSE 4173
 CMD ["cueloop", "workspace"]
