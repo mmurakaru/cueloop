@@ -169,6 +169,18 @@ function Workspace({ client, disconnect, report, drafts }) {
   const { bottom, right } = usePanes({ actors, board, slots, sessionId, ready, track });
   const focused = actors.has(maximized) ? maximized : undefined;
   const close = () => setDialog(null);
+  const focusPane = useRef();
+
+  useEffect(() => {
+    if (!focusPane.current) return;
+
+    const heading = document.getElementById("pane-" + focusPane.current);
+
+    if (!heading) return;
+
+    heading.focus();
+    focusPane.current = undefined;
+  }, [focused, sessionId, board?.id, right?.id, bottom?.id, narrow]);
 
   useEffect(() => {
     const media = matchMedia("(max-width:760px)");
@@ -191,6 +203,7 @@ function Workspace({ client, disconnect, report, drafts }) {
     setSlots((previous) => ({ ...previous, [sessionId]: next }));
   }
   function show(id) {
+    focusPane.current = id;
     maximize(undefined);
 
     return model.open(id);
@@ -232,7 +245,9 @@ function Workspace({ client, disconnect, report, drafts }) {
 
     update((value) => value + 1);
   }
-  const target = board?.kind === "board" ? board : session;
+  const target = board?.kind === "board" && focused !== sessionId ? board : session;
+  const message = draft(sessionId, target?.id);
+  const recipient = message.recipient ? actors.get(message.recipient) : target;
 
   async function preview(message) {
     try {
@@ -254,7 +269,7 @@ function Workspace({ client, disconnect, report, drafts }) {
   }
   async function send(text) {
     if (text.startsWith("/board ")) await create(text.slice(7).trim(), "board");
-    else if (text.startsWith("/agent ")) await prompt(target, text.slice(7).trim());
+    else if (text.startsWith("/agent ")) await prompt(recipient, text.slice(7).trim());
     else await client.sessions.get(sessionId).send(text);
 
     draft(sessionId).onChange("");
@@ -308,7 +323,9 @@ function Workspace({ client, disconnect, report, drafts }) {
         {!chat && session && narrow && (
           <Action icon="back" aria-label="Back to chat" onPress={() => open(sessionId)} />
         )}
-        <h1>{actor.state.title}</h1>
+        <h1 id={"pane-" + actor.id} tabIndex={-1}>
+          {actor.state.title}
+        </h1>
         {count !== undefined && <small>{count} online</small>}
         {owner && (
           <Action
@@ -325,7 +342,14 @@ function Workspace({ client, disconnect, report, drafts }) {
             maximized={!!focused}
             onRight={splitAction("right", right)}
             onBelow={splitAction("below", bottom)}
-            onMaximize={multiple ? () => maximize(focused ? undefined : actor.id) : undefined}
+            onMaximize={
+              multiple
+                ? () => {
+                    focusPane.current = actor.id;
+                    maximize(focused ? undefined : actor.id);
+                  }
+                : undefined
+            }
             onClose={
               !chat && session
                 ? () => {
@@ -408,12 +432,14 @@ function Workspace({ client, disconnect, report, drafts }) {
         <Activity actor={session} client={client} owner={owner} refresh={refresh} />
         {allowed(session, "edit") && (
           <Composer
-            {...draft(sessionId)}
+            value={message.value}
+            onChange={message.onChange}
+            recipient={message.recipient && (recipient?.state.title ?? "Unavailable")}
             onSend={send}
             onAttach={owner ? () => setDialog("board") : undefined}
             promptLabel={
-              allowed(target, "prompt")
-                ? target === board
+              allowed(recipient, "prompt")
+                ? recipient?.kind === "board"
                   ? "Ask about board"
                   : "Ask agent"
                 : undefined

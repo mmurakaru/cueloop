@@ -40,3 +40,13 @@ export const BoardPrompt: Story = {
   args: { promptLabel: "Ask about board", value: "Group cards by priority" },
 };
 export const Member: Story = { args: { onAttach: undefined, promptLabel: undefined } };
+export const UnavailableRecipient: Story = {
+  args: { recipient: "Launch", promptLabel: undefined, value: "/agent Group cards" },
+  play: async ({ canvas, userEvent, args }) => {
+    await expect(canvas.getByRole("status")).toHaveTextContent("Agent · Launch");
+    await expect(canvas.getByRole("button", { name: "Send message" })).toBeDisabled();
+    await userEvent.click(canvas.getByRole("textbox"));
+    await userEvent.keyboard("{Enter}");
+    await expect(args.onSend).not.toHaveBeenCalled();
+  },
+};

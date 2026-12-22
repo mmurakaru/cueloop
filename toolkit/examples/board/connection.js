@@ -170,10 +170,24 @@ export function useWorkspace(client, disconnect, report, draftState) {
 
     return !!item && (owner || actions.includes(action));
   }
-  function draft(id) {
+  function draft(id, targetId) {
+    const saved = drafts.get(id);
+
     return {
-      value: drafts.get(id) ?? "",
-      onChange: (value) => setDrafts((previous) => new Map(previous).set(id, value)),
+      value: saved?.value ?? "",
+      recipient: saved?.recipient,
+      onChange: (value) =>
+        setDrafts((previous) => {
+          const next = new Map(previous);
+          const recipient = value.trimStart().startsWith("/agent ")
+            ? (previous.get(id)?.recipient ?? targetId)
+            : undefined;
+
+          if (value) next.set(id, { value, recipient });
+          else next.delete(id);
+
+          return next;
+        }),
     };
   }
 

@@ -119,6 +119,7 @@ test("a clean install opens a board and preserves a card across host restarts", 
   };
 
   await verifyPublication(previewHost, createServer, createCueloop);
+  await verifyPendingPublication(previewHost, createServer, createCueloop);
 });
 
 async function verifyInstallation(project) {
@@ -424,4 +425,68 @@ async function verifyDiscovery(client, project) {
     child.stdin.end();
     child.kill();
   }
+}
+
+async function verifyPendingPublication(options, start, connect) {
+  let ready;
+  const execute = async (input) => {
+    const decision = input.approve({ command: "pwd", directory: "." });
+
+    ready.resolve();
+
+    if (!(await decision)) throw new Error("Denied");
+
+    return options.execute(input);
+  };
+  using host = await start({ ...options, execute });
+  using owner = await connect(host.connection);
+  const board = await owner.actors.create("board", { id: "decisions" });
+  const initial = await board.call("addCard", { title: "Verify" });
+  const actorId = board.id;
+  const principal = { type: "agent", id: "runtime" };
+  const invite = await board.share({ role: "viewer" });
+  using viewer = await connect({ invite: invite.url });
+  async function submit() {
+    ready = Promise.withResolvers();
+    const run = await board.submit("Add priorities");
+
+    await Promise.race([
+      ready.promise,
+      new Promise((_, reject) =>
+        AbortSignal.timeout(5000).addEventListener("abort", () => reject(new Error("No approval"))),
+      ),
+    ]);
+    const [request] = await owner.approvals.list();
+
+    assert.equal(request.runId, run.id);
+
+    return request;
+  }
+
+  await owner.permissions.grant({
+    actorId,
+    principal,
+    actions: ["read", "publish." + initial.revision],
+  });
+  const first = await submit();
+
+  await assert.rejects(viewer.approvals.decide(first.id, true), { code: "forbidden" });
+  await assert.rejects(viewer.runs.cancel(actorId, first.runId), { code: "forbidden" });
+  await owner.runs.cancel(actorId, first.runId);
+  assert.deepEqual(await owner.approvals.list(), []);
+  assert.equal((await owner.runs.get(actorId, first.runId)).status, "cancelled");
+  const second = await submit();
+
+  await owner.permissions.revoke({ actorId, principal });
+  await owner.approvals.decide(second.id, true);
+  const result = await owner.runs.wait(actorId, second.runId, AbortSignal.timeout(5000));
+
+  assert.equal(result.status, "completed");
+  assert.deepEqual(await board.get(), initial);
+  const plan = JSON.parse(result.output);
+  const published = await board.call("publish", plan, "publish-once");
+
+  assert.equal(published.state.release.version, 1);
+  assert.deepEqual(await board.call("publish", plan, "publish-once"), published);
+  assert.deepEqual(await board.get(), published);
 }

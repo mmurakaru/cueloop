@@ -13,22 +13,24 @@ function Preview({ output, board, publish }) {
   if (!result.success) return <p>Invalid preview. Request another change.</p>;
 
   const plan = result.output;
-
-  if (plan.baseRevision !== board.revision) return <p>Board changed. Create another preview.</p>;
+  const stale = plan.baseRevision !== board.revision;
 
   return (
     <>
       <details>
-        <summary>Inspect priority preview</summary>
+        <summary>Priority preview · revision {plan.baseRevision}</summary>
         <pre>
           {plan.source +
             "\n\n" +
-            board.state.cards
-              .map((card, index) => card.title + " · " + plan.priorities[index])
-              .join("\n")}
+            (stale
+              ? plan.priorities.join(", ")
+              : board.state.cards
+                  .map((card, index) => card.title + " · " + plan.priorities[index])
+                  .join("\n"))}
         </pre>
       </details>
-      {publish && <Action onPress={() => publish(plan)}>Publish priorities</Action>}
+      {stale && <p>Board changed. Create another preview.</p>}
+      {!stale && publish && <Action onPress={() => publish(plan)}>Publish priorities</Action>}
     </>
   );
 }
@@ -195,7 +197,13 @@ function RunStatus({
   return (
     <>
       {working ? (
-        <Working label={request.status === "queued" ? "Queued" : "Working"} />
+        <Working
+          label={
+            (local ? "Local example" : "Kundi") +
+            " · " +
+            (request.status === "queued" ? "Queued" : "Working")
+          }
+        />
       ) : (
         <span role="status">
           {local ? "Local example" : "Kundi"} · {request.status}

@@ -60,7 +60,7 @@ Use `npm pack` in this directory to create a tarball. Install the tarball in a s
 
 Select **Split right** or **Split below** in the chat header to open another attachment. If there are no unused attachments, the owner can create a board. Drag the divider or focus it and use the arrow keys. Maximize a pane to work in it alone. Restore the panes to return to the split. Closing a pane keeps the board in the session tree.
 
-The composer sends a team message by default. Choose **Ask agent** to start a prompt. **Ask about board** targets the selected board. On a configured agent host, ask for a complete HTML document in chat and select **Open HTML preview** on the response. The preview is a separate artifact. HTML previews block scripts and forms. Share each new attachment with the people who need access.
+The composer sends a team message by default. Choose **Ask agent** to start a prompt. **Ask about board** targets the selected board. The composer shows the recipient and keeps it with the draft when you switch panes. Choose **Remove agent** to return to a team message. On a configured agent host, ask for a complete HTML document in chat and select **Open HTML preview** on the response. The preview is a separate artifact. HTML previews block scripts and forms. Share each new attachment with the people who need access.
 
 ## Develop the workspace components
 

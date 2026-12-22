@@ -9,11 +9,22 @@ interface ComposerProps {
   onSend: (value: string) => Promise<void>;
   onAttach?: () => void;
   promptLabel?: string;
+  recipient?: string;
 }
 
-export function Composer({ value, onChange, onSend, onAttach, promptLabel }: ComposerProps) {
+export function Composer({
+  value,
+  onChange,
+  onSend,
+  onAttach,
+  promptLabel,
+  recipient,
+}: ComposerProps) {
   const input = useRef<HTMLTextAreaElement>(null);
   const { pending, run, error } = usePending();
+  const text = value.trim();
+  const canSend = !pending && !!text && text !== "/agent" && (!recipient || !!promptLabel);
+  const withoutAgent = value.trimStart().replace(/^(\/agent +)+/, "");
 
   return (
     <Form
@@ -22,19 +33,25 @@ export function Composer({ value, onChange, onSend, onAttach, promptLabel }: Com
       onSubmit={(event) => {
         event.preventDefault();
 
-        if (value.trim())
+        if (canSend)
           void run(async () => {
-            await onSend(value.trim());
+            await onSend(text);
             input.current?.focus();
           });
       }}
     >
+      {recipient && (
+        <div className="recipient" role="status">
+          <span>Agent · {recipient}</span>
+          <Action onPress={() => onChange(withoutAgent)}>Remove agent</Action>
+        </div>
+      )}
       <TextField aria-label="Message" value={value} onChange={onChange} isReadOnly={pending}>
         <TextArea
           ref={input}
           id="draft"
           rows={2}
-          placeholder="Write a message…"
+          placeholder={recipient ? "Ask the agent…" : "Message the team…"}
           maxLength={64000}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -52,7 +69,7 @@ export function Composer({ value, onChange, onSend, onAttach, promptLabel }: Com
             New board
           </Action>
         )}
-        {promptLabel && (
+        {promptLabel && !recipient && (
           <Action
             id="askAgent"
             onPress={() => {
@@ -70,7 +87,7 @@ export function Composer({ value, onChange, onSend, onAttach, promptLabel }: Com
           icon="send"
           aria-label="Send message"
           id="send"
-          isDisabled={pending || !value.trim()}
+          isDisabled={!canSend}
         />
       </footer>
     </Form>
