@@ -1,4 +1,4 @@
-import { development, ProviderDialog, setupRequest } from "./provider.jsx";
+import { development, ProviderDialog, setupRequest, useProviderMode } from "./provider.jsx";
 import * as v from "valibot";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -76,18 +76,24 @@ function Transcript({ session, principal, actors, open, onPreview }) {
       {messages.map((message) => {
         const author = message.author;
         const attachment = actors.get(message.attachmentId);
+        const html = author.type === "agent" && /<(?:!doctype html|html)\b/i.test(message.body);
 
         return (
           <article key={message.id}>
             <strong title={author.id}>{authorLabel(author, principal, members)}</strong>
-            <p>{message.body}</p>
-            {onPreview &&
-              author.type === "agent" &&
-              /<(?:!doctype html|html)\b/i.test(message.body) && (
-                <Action icon="board" onPress={() => onPreview(message)}>
-                  Open HTML preview
-                </Action>
-              )}
+            {html ? (
+              <details>
+                <summary>HTML source</summary>
+                <p>{message.body}</p>
+              </details>
+            ) : (
+              <p>{message.body}</p>
+            )}
+            {onPreview && html && (
+              <Action icon="board" onPress={() => onPreview(message)}>
+                Open HTML preview
+              </Action>
+            )}
             {attachment && (
               <Action icon="board" onPress={() => open(attachment.id)}>
                 {attachment.state.title}
@@ -180,7 +186,7 @@ function composerDraft({ board, session, draft, actors }, focused) {
   return { target, message, recipient };
 }
 
-function WorkspaceSettings({ dialog, owner, setDialog, close }) {
+function WorkspaceSettings({ connected, dialog, owner, setDialog, close }) {
   return (
     <>
       {dialog === "settings" && (
@@ -189,21 +195,19 @@ function WorkspaceSettings({ dialog, owner, setDialog, close }) {
           onProvider={owner && development ? () => setDialog("provider") : undefined}
         />
       )}
-      {dialog === "provider" && owner && development && <ProviderDialog onClose={close} />}
+      {dialog === "provider" && owner && development && (
+        <ProviderDialog key={String(connected)} onClose={close} />
+      )}
     </>
   );
 }
 
 function Workspace({ client, disconnect, report, drafts }) {
+  const connected = useProviderMode();
   const model = useWorkspace(client, disconnect, report, drafts);
   const { sessions, actors, boards, board, session, owner, access, ready, draft, allowed } = model;
   const [dialog, setDialog] = useState(() =>
-    owner &&
-    development &&
-    document.documentElement.dataset.agent === "example" &&
-    !sessionStorage.setupSkipped
-      ? "provider"
-      : null,
+    owner && development && !connected && !sessionStorage.setupSkipped ? "provider" : null,
   );
   const [collapsed, setCollapsed] = useState(false);
   const [slots, setSlots] = useState(() => {
@@ -233,7 +237,7 @@ function Workspace({ client, disconnect, report, drafts }) {
     const media = matchMedia("(max-width:760px)");
     const change = () => {
       setNarrow(media.matches);
-      setDialog(null);
+      setDialog((current) => (current === "drawer" ? null : current));
     };
 
     media.addEventListener("change", change);
@@ -285,6 +289,8 @@ function Workspace({ client, disconnect, report, drafts }) {
     await show(created.id);
   }
   async function prompt(actor, text) {
+    if (!connected) throw new Error("Connect a provider before asking the agent.");
+
     if (!allowed(actor, "prompt")) throw new Error("Ask the owner for prompt access.");
 
     if (actor.kind === "session") await client.sessions.get(actor.id).submit(text);
@@ -407,7 +413,7 @@ function Workspace({ client, disconnect, report, drafts }) {
     );
   }
   function showPrompt(item) {
-    if (!allowed(item, "prompt")) return false;
+    if (!connected || !allowed(item, "prompt")) return false;
 
     return narrow || focused === item.id || !allowed(session, "edit") || target !== item;
   }
@@ -423,7 +429,13 @@ function Workspace({ client, disconnect, report, drafts }) {
           <Artifact state={item.state} />
         ) : (
           <>
-            <Activity actor={item} client={client} owner={owner} refresh={refresh} />
+            <Activity
+              connected={connected}
+              actor={item}
+              client={client}
+              owner={owner}
+              refresh={refresh}
+            />
             {showPrompt(item) && (
               <BoardInput
                 actorId={item.id}
@@ -472,7 +484,13 @@ function Workspace({ client, disconnect, report, drafts }) {
             open={open}
           />
         </section>
-        <Activity actor={session} client={client} owner={owner} refresh={refresh} />
+        <Activity
+          connected={connected}
+          actor={session}
+          client={client}
+          owner={owner}
+          refresh={refresh}
+        />
         {allowed(session, "edit") && (
           <Composer
             value={message.value}
@@ -481,7 +499,7 @@ function Workspace({ client, disconnect, report, drafts }) {
             onSend={send}
             onAttach={owner ? () => setDialog("board") : undefined}
             promptLabel={
-              allowed(recipient, "prompt")
+              connected && allowed(recipient, "prompt")
                 ? recipient?.kind === "board"
                   ? "Ask about board"
                   : "Ask agent"
@@ -530,7 +548,7 @@ function Workspace({ client, disconnect, report, drafts }) {
           {sidebar}
         </Sheet>
       )}
-      <WorkspaceSettings {...{ dialog, owner, setDialog, close }} />
+      <WorkspaceSettings {...{ connected, dialog, owner, setDialog, close }} />
       {dialog?.share && actors.has(dialog.share) && (
         <ShareDialog actor={actors.get(dialog.share)} client={client} onClose={close} />
       )}

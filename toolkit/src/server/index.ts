@@ -35,7 +35,6 @@ export interface ServerOptions {
   ownerToken?: string;
   page?: string;
   renderPage?: () => string;
-  /** Optional host-owned POST endpoint. The host must authenticate requests. */
   setup?: import("node:http").RequestListener;
 }
 type Peer = { principal?: Principal; subscriptions: Set<string> };
@@ -188,6 +187,7 @@ async function listen(options: ServerOptions, lock: DatabaseSync) {
     const path = request.url?.split("?")[0];
 
     if (options.setup && request.method === "POST" && path === "/setup") {
+      // The host authenticates its own setup requests.
       options.setup(request, response);
 
       return;

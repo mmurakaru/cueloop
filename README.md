@@ -26,7 +26,7 @@ From the repository root or `toolkit/`, use Node.js 24.12+ with npm on macOS or 
 npm run dev
 ```
 
-The first launch installs dependencies, builds the workspace and opens a private browser link. Choose **Continue with ChatGPT**, **Continue with Grok** or **Use local example**. Kundi signs in on this computer and selects the provider’s default model when available, otherwise the first model listed. Open **Settings → Connect Kundi** to sign in later or renew access. Try **Ask agent** in chat or **Ask Kundi for priorities** on a board.
+The first launch installs dependencies, builds the workspace and opens a private browser link. Choose **Continue with ChatGPT**, **Continue with Grok** or **Skip for now**. Chat and boards work without a provider. When you sign in, Cueloop selects the provider’s default model when available, otherwise the first model listed. Open **Settings → Connect provider** to sign in later or renew access. Try **Ask agent** in chat or **Ask agent for priorities** on a board.
 
 The dev server listens on 127.0.0.1:4173. Keep the single-use startup link private. Development data and provider credentials persist separately under `~/.cueloop/dev`. Kundi tools run with your local permissions. Only grant prompt access to people you trust. Stop with Ctrl+C and rerun after source changes. The legacy Thread command is available from the root with `bun run dev:thread`.
 
@@ -40,7 +40,7 @@ docker compose up --build --wait
 docker compose exec workspace cueloop workspace key
 ```
 
-Open [the workspace](http://127.0.0.1:4173) and paste the private owner key. Send `/board Launch checklist`, add a card and select **Preview priorities**. The built-in example runs locally. To invite a teammate, use **Share** and include the board. A remote teammate needs a reachable HTTPS address with WebSocket support.
+Open [the workspace](http://127.0.0.1:4173) and paste the private owner key. Send `/board Launch checklist`, add a card and change its status. Agent actions require a [connected provider](toolkit/README.md#connect-an-agent). To invite a teammate, use **Share** and include the board. A remote teammate needs a reachable HTTPS address with WebSocket support.
 
 Run `docker compose down` from the same directory to stop the workspace. The named volumes retain workspace data and agent credentials.
 

@@ -1,3 +1,5 @@
+import * as v from "valibot";
+import { selection, modelList } from "../examples/board/setup-contract.js";
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { readFile, rename, writeFile } from "node:fs/promises";
@@ -5,11 +7,13 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-const cli = fileURLToPath(new URL("../node_modules/@90percent/kundi/kundi.mjs", import.meta.url));
+const commandPath = fileURLToPath(
+  new URL("../node_modules/@90percent/kundi/kundi.mjs", import.meta.url),
+);
 
-function command(args, signal, onLine) {
+function command(parameters, signal, onLine) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [cli, ...args], {
+    const child = spawn(process.execPath, [commandPath, ...parameters], {
       signal,
       timeout: 240000,
       stdio: ["ignore", "pipe", "pipe"],
@@ -43,7 +47,7 @@ export async function setup(directory, ownerToken, run = command, launch = brows
   let selected;
 
   try {
-    selected = JSON.parse(await readFile(file, "utf8"));
+    selected = v.parse(selection, JSON.parse(await readFile(file, "utf8")));
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
@@ -54,6 +58,10 @@ export async function setup(directory, ownerToken, run = command, launch = brows
     active?.abort();
     active = undefined;
     status = { state: "idle", ...selected };
+  }
+
+  function sameOrigin(headers) {
+    return origin && headers.origin === origin && headers.host === new URL(origin).host;
   }
 
   async function login(provider) {
@@ -83,12 +91,8 @@ export async function setup(directory, ownerToken, run = command, launch = brows
       const models = await run(["models", "--provider", provider], signal, () => {});
 
       signal.throwIfAborted();
-      const model = (models.find((name) => name.endsWith(" (default)")) ?? models[0])?.replace(
-        / \(default\)$/,
-        "",
-      );
-
-      if (!model) throw new Error("No models");
+      const available = v.parse(modelList, models);
+      const model = (available.find((item) => item.preferred) ?? available[0]).name;
 
       const next = { provider, model };
 
@@ -115,30 +119,31 @@ export async function setup(directory, ownerToken, run = command, launch = brows
       expires = Date.now() + 300000;
       launch(url + "/#setup=" + ticket);
     },
-    handle(req, res) {
-      res.setHeader("Cache-Control", "no-store");
+    handle(request, response) {
+      response.setHeader("Cache-Control", "no-store");
       const reply = (code, body = {}) => {
-        res.writeHead(code, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(body));
+        response.writeHead(code, { "Content-Type": "application/json" });
+        response.end(JSON.stringify(body));
       };
 
-      if (!origin || req.headers.origin !== origin || req.headers.host !== new URL(origin).host)
-        return reply(403);
+      if (!sameOrigin(request.headers)) return reply(403);
 
-      const action = req.headers["x-cueloop-setup"];
+      const action = request.headers["x-cueloop-setup"];
 
       if (
         action === "claim" &&
         ticket &&
         Date.now() < expires &&
-        req.headers.authorization === "Bearer " + ticket
+        request.headers.authorization === "Bearer " + ticket
       ) {
         ticket = undefined;
 
         return reply(200, { token: ownerToken });
       }
 
-      if (req.headers.authorization !== "Bearer " + ownerToken) return reply(403);
+      if (action === "mode") return reply(200, { connected: Boolean(selected) });
+
+      if (request.headers.authorization !== "Bearer " + ownerToken) return reply(403);
 
       if (action === "retry" && !active) cancel();
       else if (action === "cancel" && status.state === "pending") cancel();

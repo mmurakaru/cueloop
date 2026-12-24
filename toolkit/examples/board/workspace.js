@@ -20,8 +20,8 @@ export async function start(setup) {
   }
 
   const ownerToken = await readFile(keyPath, "utf8");
-  const dev = await setup?.(directory, ownerToken);
-  const model = () => dev?.model ?? process.env.CUELOOP_MODEL;
+  const development = await setup?.(directory, ownerToken);
+  const model = () => development?.model ?? process.env.CUELOOP_MODEL;
   const html = await readFile(new URL("../../dist/workspace.html", import.meta.url), "utf8");
   const host = await createServer({
     directory,
@@ -29,22 +29,22 @@ export async function start(setup) {
     publicURL: process.env.CUELOOP_PUBLIC_URL,
     port: Number(process.env.PORT ?? 4173),
     ownerToken,
-    setup: dev?.handle,
+    setup: development?.handle,
     actors: [board],
     renderPage: () =>
       html.replace(
-        'data-agent="example"',
-        (model() ? 'data-agent="kundi"' : 'data-agent="example"') + (dev ? ' data-dev="true"' : ""),
+        'data-agent="offline"',
+        (model() ? 'data-agent="connected"' : 'data-agent="offline"') +
+          (development ? ' data-dev="true"' : ""),
       ),
     agent: (store, dataDirectory) => {
-      const example = workspaceAgent();
       let live;
       let selected;
 
       return (input) => {
         const current = model();
 
-        if (!current) return example(input);
+        if (!current) return Promise.reject(new Error("No provider connected."));
 
         if (current !== selected) {
           live = workspaceAgent(kundi({ model: current })(store, dataDirectory));
@@ -77,14 +77,14 @@ export async function start(setup) {
     throw error;
   }
   const stop = () => {
-    dev?.cancel();
+    development?.cancel();
     host.close();
   };
 
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
   console.log("Workspace ready at " + connection.url);
-  dev?.open(connection.url);
+  development?.open(connection.url);
 }
 
 export async function runWorkspace() {

@@ -23,7 +23,7 @@ export function Settings({ onClose, onProvider }) {
       </div>
       {onProvider && (
         <div className="setting">
-          Agent<Action onPress={onProvider}>Connect Kundi</Action>
+          Agent<Action onPress={onProvider}>Connect provider</Action>
         </div>
       )}
       <footer>

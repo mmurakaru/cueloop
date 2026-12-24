@@ -1,3 +1,5 @@
+import * as v from "valibot";
+import { claimResponse, modeResponse, setupResponse } from "./setup-contract.js";
 import { useEffect, useState } from "react";
 import { Action, Sheet } from "./ui";
 
@@ -13,7 +15,55 @@ export async function setupRequest(action, token = sessionStorage.token) {
   if (!response.ok)
     throw new Error("Could not reach local setup. Restart the dev server and try again.");
 
-  return response.json();
+  const schema =
+    action === "claim" ? claimResponse : action === "mode" ? modeResponse : setupResponse;
+
+  return v.parse(schema, await response.json());
+}
+
+export function useProviderMode() {
+  const [connected, setConnected] = useState(
+    document.documentElement.dataset.agent === "connected",
+  );
+
+  useEffect(() => {
+    if (!development) return;
+
+    let stopped = false;
+    let timer;
+
+    async function refresh() {
+      try {
+        const mode = await setupRequest("mode", "");
+
+        if (!stopped && mode.connected) {
+          document.documentElement.dataset.agent = "connected";
+          setConnected(true);
+
+          return;
+        }
+      } catch {
+        // The workspace may still be reconnecting.
+      }
+
+      if (!stopped) timer = setTimeout(refresh, 2000);
+    }
+    function connectedHere() {
+      document.documentElement.dataset.agent = "connected";
+      setConnected(true);
+    }
+    window.addEventListener("provider-connected", connectedHere);
+
+    if (!connected) void refresh();
+
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      window.removeEventListener("provider-connected", connectedHere);
+    };
+  }, [connected]);
+
+  return connected;
 }
 
 export function ProviderDialog({ onClose }) {
@@ -31,7 +81,7 @@ export function ProviderDialog({ onClose }) {
 
         if (stopped) return;
 
-        if (next.model) document.documentElement.dataset.agent = "kundi";
+        if (next.model) window.dispatchEvent(new Event("provider-connected"));
 
         setStatus(next);
 
@@ -62,7 +112,7 @@ export function ProviderDialog({ onClose }) {
   const connected = Boolean(status.model);
 
   return (
-    <Sheet title={connected ? "Kundi is connected" : "Connect Kundi"} onClose={close}>
+    <Sheet title={connected ? "Provider connected" : "Connect provider"} onClose={close}>
       <div className="provider">
         {busy ? (
           <>
@@ -86,7 +136,8 @@ export function ProviderDialog({ onClose }) {
         ) : status.state === "error" ? (
           <>
             <p role="alert">
-              Kundi couldn’t connect. Check your connection and provider access, then try again.
+              Couldn’t connect to the provider. Check your connection and provider access, then try
+              again.
             </p>
             <Action className="primary" onPress={() => start("retry")}>
               Try again
@@ -113,9 +164,9 @@ export function ProviderDialog({ onClose }) {
               Continue with ChatGPT
             </Action>
             <Action onPress={() => start("xai")}>Continue with Grok</Action>
-            <Action onPress={close}>Use local example</Action>
+            <Action onPress={close}>Skip for now</Action>
             <small>
-              Only grant prompt access to people you trust. Kundi tools run on this computer.
+              Only grant prompt access to people you trust. Agent tools run on this computer.
             </small>
           </>
         )}

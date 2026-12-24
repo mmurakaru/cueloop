@@ -10,7 +10,7 @@ From the repository root or `toolkit/`, use Node.js 24.12+ with npm on macOS or 
 npm run dev
 ```
 
-The first launch installs dependencies, builds the workspace and opens a private browser link. Choose **Continue with ChatGPT**, **Continue with Grok** or **Use local example**. Kundi signs in on this computer and selects the provider’s default model when available, otherwise the first model listed. Open **Settings → Connect Kundi** to sign in later or renew access. Try **Ask agent** in chat or **Ask Kundi for priorities** on a board.
+The first launch installs dependencies, builds the workspace and opens a private browser link. Choose **Continue with ChatGPT**, **Continue with Grok** or **Skip for now**. Chat and boards work without a provider. When you sign in, Cueloop selects the provider’s default model when available, otherwise the first model listed. Open **Settings → Connect provider** to sign in later or renew access. Try **Ask agent** in chat or **Ask agent for priorities** on a board.
 
 The dev server listens on 127.0.0.1:4173. Keep the single-use startup link private. Development data and provider credentials persist separately under `~/.cueloop/dev`. Kundi tools run with your local permissions. Only grant prompt access to people you trust. Stop with Ctrl+C and rerun after source changes. The legacy Thread command is available from the root with `bun run dev:thread`.
 
@@ -50,7 +50,7 @@ await board.call("addCard", { title: "Check the mobile layout" });
 
 ## Preview a board change
 
-Open a board and choose **Preview priorities**. The local example evaluates a bundled JavaScript function with the current cards. Inspect the proposed priorities and source. Publish the result or keep the current view. An edit invalidates the preview.
+With a provider connected, open a board and choose **Ask agent for priorities**. Inspect the proposed priorities and source. Publish the result or keep the current view. An edit invalidates the preview.
 
 **Allow auto-publish** grants the runtime permission for one specific board revision. Run the preview again to use the grant. Revocation before completion prevents activation. Select **Priority** on a card to advance its priority. **Roll back** restores the status view. The cards and stored priorities remain available.
 
@@ -58,7 +58,7 @@ The host passes a JSON copy of the input to a fresh QuickJS context in a worker.
 
 ## Connect an agent
 
-The local example works without credentials. For custom prompts, sign in with Kundi on the trusted host and set `CUELOOP_MODEL` to an available model before starting the workspace. In Compose, run `docker compose exec workspace node node_modules/@90percent/kundi/kundi.mjs login openai` and recreate the workspace with the model set. Use `/agent` followed by a prompt in chat. The host owns the Kundi credentials. Only the owner can approve shell requests.
+For a workspace started outside the dev launcher, sign in with Kundi on the trusted host and set `CUELOOP_MODEL` to an available model before starting the workspace. In Compose, run `docker compose exec workspace node node_modules/@90percent/kundi/kundi.mjs login openai` and recreate the workspace with the model set. Use `/agent` followed by a prompt in chat. The host owns the Kundi credentials. Only the owner can approve shell requests.
 
 Kundi tools run with the host process permissions. Use a dedicated environment for trusted users and review shell requests before approval. The preview limits apply to generated functions. They do not confine the host agent or its tools.
 

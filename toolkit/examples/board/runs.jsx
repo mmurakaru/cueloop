@@ -4,7 +4,7 @@ import { publication } from "./publication.js";
 import { Action, Working, usePending } from "./ui";
 
 const runtime = { type: "agent", id: "runtime" };
-const local = () => document.documentElement.dataset.agent === "example";
+
 const active = (run) => ["queued", "executing"].includes(run?.status);
 
 function Preview({ output, board, publish }) {
@@ -35,7 +35,7 @@ function Preview({ output, board, publish }) {
   );
 }
 
-export function Activity({ actor, client, owner, refresh }) {
+export function Activity({ connected, actor, client, owner, refresh }) {
   const [data, setData] = useState({ runs: [], approvals: [], grants: [] });
   const [revision, update] = useState(0);
   const { pending: busy, run, error } = usePending();
@@ -110,6 +110,7 @@ export function Activity({ actor, client, owner, refresh }) {
             {release ? "Priorities · v" + release.version : "Status · revision " + actor.revision}
           </strong>
           {owner &&
+            (connected || release) &&
             (release ? (
               <Action
                 isDisabled={pending}
@@ -124,12 +125,12 @@ export function Activity({ actor, client, owner, refresh }) {
                   perform(() => target.submit("Group cards by priority and add a priority action"))
                 }
               >
-                {local() ? "Preview priorities" : "Ask Kundi for priorities"}
+                Ask agent for priorities
               </Action>
             ))}
         </div>
       )}
-      {board && owner && !release && (
+      {board && connected && owner && !release && (
         <Action
           isDisabled={pending}
           onPress={() =>
@@ -197,17 +198,9 @@ function RunStatus({
   return (
     <>
       {working ? (
-        <Working
-          label={
-            (local() ? "Local example" : "Kundi") +
-            " · " +
-            (request.status === "queued" ? "Queued" : "Working")
-          }
-        />
+        <Working label={"Agent · " + (request.status === "queued" ? "Queued" : "Working")} />
       ) : (
-        <span role="status">
-          {local() ? "Local example" : "Kundi"} · {request.status}
-        </span>
+        <span role="status">Agent · {request.status}</span>
       )}
       <span>
         {" "}

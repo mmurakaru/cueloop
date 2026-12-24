@@ -906,3 +906,15 @@ header small {
 .provider strong {
   letter-spacing: 0.12em;
 }
+#messages summary {
+  cursor: pointer;
+  color: var(--subtle);
+  margin-top: 6px;
+  font-size: 14px;
+}
+#messages details p {
+  max-height: 12rem;
+  overflow: auto;
+  font-family: monospace;
+  font-size: 13px;
+}
