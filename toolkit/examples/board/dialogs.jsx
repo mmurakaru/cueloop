@@ -3,7 +3,7 @@ import { Checkbox, Form } from "react-aria-components";
 import { Action, Choice, Entry, Sheet, usePending } from "./ui";
 import { signOut } from "./connection.js";
 
-export function Settings({ onClose }) {
+export function Settings({ onClose, onProvider }) {
   const [theme, setTheme] = useState(localStorage.theme ?? "system");
 
   return (
@@ -21,6 +21,11 @@ export function Settings({ onClose }) {
           }}
         />
       </div>
+      {onProvider && (
+        <div className="setting">
+          Agent<Action onPress={onProvider}>Connect provider</Action>
+        </div>
+      )}
       <footer>
         <Action onPress={signOut}>Sign out</Action>
         <Action className="primary" onPress={onClose}>

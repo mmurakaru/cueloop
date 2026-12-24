@@ -884,3 +884,37 @@ header small {
     min-height: 38px;
   }
 }
+.provider {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.provider p,
+.provider small {
+  margin: 0 0 6px;
+  line-height: 1.45;
+  color: var(--subtle);
+}
+.provider button {
+  justify-content: center;
+  min-height: 42px;
+}
+.provider a {
+  color: inherit;
+}
+.provider strong {
+  letter-spacing: 0.12em;
+}
+#messages summary {
+  cursor: pointer;
+  color: var(--subtle);
+  margin-top: 6px;
+  font-size: 14px;
+}
+#messages details p {
+  max-height: 12rem;
+  overflow: auto;
+  font-family: monospace;
+  font-size: 13px;
+}

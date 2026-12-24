@@ -89,7 +89,14 @@ test("a clean install opens a board and preserves a card across host restarts", 
     assert.equal(saved.state.cards[0].title, "Check the release");
     assert.ok(saved.state.cards[0].id);
   }
-  using restarted = await createServer({ ...options, execute: workspaceAgent() });
+  const simulatedAgent = workspaceAgent(
+    async () => `cards => ({
+    groups: ["High","Normal","Low"].map(key=>({key,label:key})),
+    priorities: cards.map(card => card.priority ?? "Normal"),
+    next: { High: "Low", Normal: "High", Low: "Normal" }
+  })`,
+  );
+  using restarted = await createServer({ ...options, execute: simulatedAgent });
   using reader = await createCueloop(restarted.connection);
   const chat = await reader.sessions.get(sessionId).get();
 
@@ -114,7 +121,7 @@ test("a clean install opens a board and preserves a card across host restarts", 
   await verifyPreviewIsolation(evaluatePreview);
   const previewHost = {
     ...options,
-    execute: workspaceAgent(),
+    execute: simulatedAgent,
     directory: join(project, "preview"),
   };
 
@@ -163,7 +170,11 @@ async function verifyInstallation(project) {
     });
 
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /<title>.*cueloop/i);
+    const page = await response.text();
+
+    assert.match(page, /<title>.*cueloop/i);
+    assert.match(page, /data-agent="offline"/);
+    assert.doesNotMatch(page, /data-dev="true"|Use local example|Preview priorities/);
     const methods = await execute(executable, ["api", "list", "--json"], options);
 
     assert.ok(JSON.parse(methods.stdout).some((method) => method.name === "board.addCard"));

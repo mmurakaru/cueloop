@@ -10,29 +10,22 @@ const exampleSource = `cards => ({
 
 export function workspaceAgent(generate) {
   return async (input) => {
-    if (input.snapshot.kind === "session") {
-      if (!generate)
-        return "Open a board and choose Preview priorities to try the local example. Connect Kundi on the host for custom prompts.";
-
-      return generate(input);
-    }
+    if (input.snapshot.kind === "session") return generate(input);
 
     if (input.snapshot.kind !== "board") throw new Error("Unsupported actor");
 
     const { state, revision } = input.snapshot;
-    const source = generate
-      ? await generate({
-          ...input,
-          text: [
-            "Return only a JavaScript arrow function. No markdown or tool calls.",
-            "Input is an array of cards with title, status (Todo, Doing, Done), optional priority.",
-            "Return priorities for every card in order and the next priority for each action. Preserve explicit priorities.",
-            "Follow this shape:",
-            exampleSource,
-            input.text,
-          ].join("\n"),
-        })
-      : exampleSource;
+    const source = await generate({
+      ...input,
+      text: [
+        "Return only a JavaScript arrow function. No markdown or tool calls.",
+        "Input is an array of cards with title, status (Todo, Doing, Done), optional priority.",
+        "Return priorities for every card in order and the next priority for each action. Preserve explicit priorities.",
+        "Follow this shape:",
+        exampleSource,
+        input.text,
+      ].join("\n"),
+    });
 
     input.progress("Checking the priority view in isolation");
     const result = await evaluatePreview(source, state.cards, input.signal);

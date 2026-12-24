@@ -31,9 +31,10 @@
     "tag": "alpha"
   },
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/build-workspace.mjs",
     "prepack": "npm run build",
-    "test": "node --test test/packed-board.test.mjs",
+    "test": "node --test test/packed-board.test.mjs test/setup.test.mjs",
     "storybook": "storybook dev --no-open -p 6006",
     "build-storybook": "storybook build",
     "check-ui": "tsc -p tsconfig.ui.json",
