@@ -45,5 +45,15 @@ export async function editApplication(client, actor, instruction, refresh) {
 
   if (!content) throw new Error("Expected a complete HTML document. Try a more specific edit.");
 
-  await publishVersion(client, actor, content);
+  try {
+    await publishVersion(client, actor, content);
+  } catch (error) {
+    if (error.code === "conflict")
+      throw new Error(
+        "The app changed while you were editing. Review the new version and try again.",
+        { cause: error },
+      );
+
+    throw error;
+  }
 }

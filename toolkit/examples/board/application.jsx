@@ -26,7 +26,8 @@ function AppFrame({ state, hidden }) {
 }
 
 function Versions({ actor, client, owner, connected, draft }) {
-  const [history, setHistory] = useState();
+  const [selection, setSelection] = useState();
+  const history = selection?.base === actor.revision ? selection.version : undefined;
   const [source, setSource] = useState(false);
   const [refresh, update] = useState(0);
   const { run, error, pending } = usePending();
@@ -49,8 +50,10 @@ function Versions({ actor, client, owner, connected, draft }) {
           disabled={pending}
           onChange={(value) =>
             void run(async () =>
-              setHistory(
-                Number(value) === actor.revision ? undefined : await handle.revision(Number(value)),
+              setSelection(
+                Number(value) === actor.revision
+                  ? undefined
+                  : { base: actor.revision, version: await handle.revision(Number(value)) },
               ),
             )
           }
@@ -113,5 +116,5 @@ export function Artifact(properties) {
   if (actor.state.mediaType !== "text/html")
     return <pre className="content">{actor.state.content}</pre>;
 
-  return <Versions key={actor.revision} {...properties} />;
+  return <Versions key={actor.id} {...properties} />;
 }

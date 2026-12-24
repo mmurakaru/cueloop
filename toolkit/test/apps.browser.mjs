@@ -18,18 +18,24 @@ try { sessionStorage.getItem("token") } catch { document.body.dataset.private='y
 fetch("https://example.invalid/probe").catch(()=>document.body.dataset.blocked='yes')
 </script></body></html>`;
 
-test("run, edit, reopen and restore an isolated app", async (t) => {
+test("run, edit, reopen and restore an isolated app", async (testContext) => {
   const directory = await mkdtemp(join(tmpdir(), "app-test-"));
 
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  testContext.after(() => rm(directory, { recursive: true, force: true }));
   const html = await readFile(new URL("../dist/workspace.html", import.meta.url), "utf8");
   const generated = [];
+
+  const finish = Promise.withResolvers();
   using host = await createServer({
     directory,
     port: 0,
     page: html.replace('data-agent="offline"', 'data-agent="connected"'),
     execute: workspaceAgent(async (input) => {
       generated.push(input.text);
+
+      if (input.text.includes("slow edit")) {
+        await finish.promise;
+      }
 
       return input.snapshot.kind === "session"
         ? application
@@ -86,6 +92,25 @@ test("run, edit, reopen and restore an isolated app", async (t) => {
     await click("Restore");
     await page.getByText("Version 3", { exact: true }).first().waitFor();
     assert.equal((await owner.actors.get(entry.id).get()).state.content, application);
+    const editor = page.getByRole("textbox", { name: "Edit app" });
+
+    await editor.fill("slow edit");
+    await click("Apply edit");
+    await testContext.waitFor(() =>
+      assert.ok(generated.some((text) => text.includes("slow edit"))),
+    );
+    const latest = await owner.actors.get(entry.id).get();
+
+    await publishVersion(
+      owner,
+      latest,
+      application.replace("Count</button>", "Concurrent</button>"),
+    );
+    await preview.getByText("Concurrent", { exact: true }).waitFor();
+    finish.resolve();
+    await page.getByRole("alert").filter({ hasText: "The app changed" }).waitFor({ timeout: 2000 });
+    assert.equal(await editor.inputValue(), "slow edit");
+    assert.equal((await owner.actors.get(entry.id).get()).revision, 4);
     const frame = page.frames().find((item) => item.parentFrame() === page.mainFrame());
 
     await frame.evaluate(() => {
