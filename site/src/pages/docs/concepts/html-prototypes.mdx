@@ -7,7 +7,15 @@ prev: { title: "Live edits", href: "/docs/concepts/diffs/" }
 next: { title: "Share a session", href: "/docs/sharing/" }
 ---
 
-## Inspect the proposal
+## Build an app
+
+With a provider connected, choose **Ask agent** and describe an app, such as a two-player tic-tac-toe game. A complete HTML response opens beside the chat and runs immediately. As the owner, type a follow-up like “Make the background red” below the app. The agent receives the current source and your request.
+
+Use **Source** to inspect the code. Select an earlier version and choose **Restore** to make it current again. Changing versions resets temporary state, including moves in a game.
+
+Apps must be self-contained. The browser runs inline JavaScript in a sandbox that blocks access to the workspace, external scripts, network fetches and form submissions. Open only trusted attachments.
+
+## Inspect a board proposal
 
 With a provider connected, open a board and choose **Ask agent for priorities**. Open the preview to inspect its source, input revision and proposed priorities.
 

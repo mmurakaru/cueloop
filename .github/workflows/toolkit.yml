@@ -24,4 +24,5 @@ jobs:
       - run: npm run build-storybook
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run test-ui
+      - run: npm run test-apps
       - run: docker compose build
