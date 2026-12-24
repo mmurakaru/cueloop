@@ -4,7 +4,7 @@ import { publication } from "./publication.js";
 import { Action, Working, usePending } from "./ui";
 
 const runtime = { type: "agent", id: "runtime" };
-const local = document.documentElement.dataset.agent === "example";
+const local = () => document.documentElement.dataset.agent === "example";
 const active = (run) => ["queued", "executing"].includes(run?.status);
 
 function Preview({ output, board, publish }) {
@@ -124,7 +124,7 @@ export function Activity({ actor, client, owner, refresh }) {
                   perform(() => target.submit("Group cards by priority and add a priority action"))
                 }
               >
-                {local ? "Preview priorities" : "Ask Kundi for priorities"}
+                {local() ? "Preview priorities" : "Ask Kundi for priorities"}
               </Action>
             ))}
         </div>
@@ -199,14 +199,14 @@ function RunStatus({
       {working ? (
         <Working
           label={
-            (local ? "Local example" : "Kundi") +
+            (local() ? "Local example" : "Kundi") +
             " · " +
             (request.status === "queued" ? "Queued" : "Working")
           }
         />
       ) : (
         <span role="status">
-          {local ? "Local example" : "Kundi"} · {request.status}
+          {local() ? "Local example" : "Kundi"} · {request.status}
         </span>
       )}
       <span>

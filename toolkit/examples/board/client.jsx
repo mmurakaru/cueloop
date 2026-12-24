@@ -1,3 +1,4 @@
+import { development, ProviderDialog, setupRequest } from "./provider.jsx";
 import * as v from "valibot";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -179,10 +180,31 @@ function composerDraft({ board, session, draft, actors }, focused) {
   return { target, message, recipient };
 }
 
+function WorkspaceSettings({ dialog, owner, setDialog, close }) {
+  return (
+    <>
+      {dialog === "settings" && (
+        <Settings
+          onClose={close}
+          onProvider={owner && development ? () => setDialog("provider") : undefined}
+        />
+      )}
+      {dialog === "provider" && owner && development && <ProviderDialog onClose={close} />}
+    </>
+  );
+}
+
 function Workspace({ client, disconnect, report, drafts }) {
   const model = useWorkspace(client, disconnect, report, drafts);
   const { sessions, actors, boards, board, session, owner, access, ready, draft, allowed } = model;
-  const [dialog, setDialog] = useState(null);
+  const [dialog, setDialog] = useState(() =>
+    owner &&
+    development &&
+    document.documentElement.dataset.agent === "example" &&
+    !sessionStorage.setupSkipped
+      ? "provider"
+      : null,
+  );
   const [collapsed, setCollapsed] = useState(false);
   const [slots, setSlots] = useState(() => {
     try {
@@ -508,7 +530,7 @@ function Workspace({ client, disconnect, report, drafts }) {
           {sidebar}
         </Sheet>
       )}
-      {dialog === "settings" && <Settings onClose={close} />}
+      <WorkspaceSettings {...{ dialog, owner, setDialog, close }} />
       {dialog?.share && actors.has(dialog.share) && (
         <ShareDialog actor={actors.get(dialog.share)} client={client} onClose={close} />
       )}
@@ -601,7 +623,26 @@ function Application() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<Application />);
+async function mount() {
+  let error;
+
+  if (development && !invitation && location.hash.startsWith("#setup=")) {
+    const ticket = location.hash.slice(7);
+
+    history.replaceState(null, "", "/");
+    try {
+      sessionStorage.token = (await setupRequest("claim", ticket)).token;
+    } catch {
+      error =
+        "This private link expired or was already used. Restart the dev server for a new link.";
+    }
+  }
+
+  createRoot(document.getElementById("root")).render(
+    error ? <p role="alert">{error}</p> : <Application />,
+  );
+}
+void mount();
 
 function attachmentItem(actor) {
   const { id, state } = actor;

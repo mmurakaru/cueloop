@@ -34,6 +34,9 @@ export interface ServerOptions {
   agent?: ReturnType<typeof kundi>;
   ownerToken?: string;
   page?: string;
+  renderPage?: () => string;
+  /** Optional host-owned POST endpoint. The host must authenticate requests. */
+  setup?: import("node:http").RequestListener;
 }
 type Peer = { principal?: Principal; subscriptions: Set<string> };
 type Socket = WebSocket & { data: Peer };
@@ -184,14 +187,20 @@ async function listen(options: ServerOptions, lock: DatabaseSync) {
   const server = createHttpServer((request, response) => {
     const path = request.url?.split("?")[0];
 
-    if (options.page && (path === "/" || path === "/join")) {
+    if (options.setup && request.method === "POST" && path === "/setup") {
+      options.setup(request, response);
+
+      return;
+    }
+
+    if ((options.renderPage || options.page) && (path === "/" || path === "/join")) {
       response.writeHead(200, {
         "Content-Type": "text/html; charset=utf-8",
         "Referrer-Policy": "no-referrer",
         "Cache-Control": "no-store",
         "X-Frame-Options": "DENY",
       });
-      response.end(options.page);
+      response.end(options.renderPage?.() ?? options.page);
 
       return;
     }
