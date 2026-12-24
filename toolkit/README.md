@@ -72,7 +72,15 @@ Use `npm pack` in this directory to create a tarball. Install the tarball in a s
 
 Select **Split right** or **Split below** in the chat header to open another attachment. If there are no unused attachments, the owner can create a board. Drag the divider or focus it and use the arrow keys. Maximize a pane to work in it alone. Restore the panes to return to the split. Closing a pane keeps the board in the session tree.
 
-The composer sends a team message by default. Choose **Ask agent** to start a prompt. **Ask about board** targets the selected board. The composer shows the recipient and keeps it with the draft when you switch panes. Choose **Remove agent** to return to a team message. On a configured agent host, ask for a complete HTML document in chat and select **Open HTML preview** on the response. The preview is a separate artifact. HTML previews block scripts and forms. Share each new attachment with the people who need access.
+The composer sends a team message by default. Choose **Ask agent** to start a prompt. **Ask about board** targets the selected board. The composer shows the recipient and keeps it with the draft when you switch panes. Choose **Remove agent** to return to a team message. Share each new attachment with the people who need access.
+
+## Build an interactive app
+
+As the workspace owner, choose **Ask agent** and try “Build a two-player tic-tac-toe game.” A complete HTML response opens as an app beside the conversation. Enter “Make the background red” below the app. The agent receives the current source with your edit. A valid result replaces that version only if nobody else changed it first. Keep the tab open until the edit finishes.
+
+Use **Source** to inspect the HTML. Select an earlier version and choose **Restore** to save it as the newest revision. Revisions preserve code. Each load starts a new instance, so temporary game state resets when you change versions.
+
+Apps run inline HTML, CSS and JavaScript automatically in a sandboxed iframe with an opaque origin. Use self-contained documents up to 64,000 characters. The frame cannot access the parent DOM or owner session. External scripts, fetch, WebSockets, forms and top-level navigation are blocked. This browser sandbox does not impose CPU or memory quotas. Only open attachments from people you trust.
 
 ## Develop the workspace components
 

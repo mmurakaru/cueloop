@@ -918,3 +918,32 @@ header small {
   font-family: monospace;
   font-size: 13px;
 }
+.versions,
+.app-edit {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  gap: 6px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.versions > :last-child {
+  margin-left: auto;
+}
+.app-edit {
+  border-top: 1px solid var(--line);
+  padding: 10px 14px;
+}
+.app-edit .react-aria-TextField {
+  flex: 1;
+  min-width: 0;
+}
+.app-edit input {
+  width: 100%;
+  padding: 9px;
+  background: var(--rail);
+  font-size: 15px;
+}
+.board iframe {
+  min-height: 0;
+}

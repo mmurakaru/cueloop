@@ -1,3 +1,5 @@
+import { Artifact } from "./application.jsx";
+import { applicationSource, applicationTitle, editApplication } from "./application.js";
 import { development, ProviderDialog, setupRequest, useProviderMode } from "./provider.jsx";
 import * as v from "valibot";
 import { useEffect, useState, useCallback, useRef } from "react";
@@ -91,7 +93,7 @@ function Transcript({ session, principal, actors, open, onPreview }) {
             )}
             {onPreview && html && (
               <Action icon="board" onPress={() => onPreview(message)}>
-                Open HTML preview
+                Open app
               </Action>
             )}
             {attachment && (
@@ -140,24 +142,6 @@ function BoardInput({ actorId, draft, onSubmit, prompt = false }) {
   );
 }
 
-function Artifact({ state }) {
-  if (state.mediaType !== "text/html") return <pre className="content">{state.content}</pre>;
-
-  const policy =
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
-
-  return (
-    <iframe
-      title={state.title}
-      sandbox=""
-      referrerPolicy="no-referrer"
-      srcDoc={
-        '<meta http-equiv="Content-Security-Policy" content="' + policy + '">' + state.content
-      }
-    />
-  );
-}
-
 function usePaneFocus() {
   const focusPane = useRef();
 
@@ -177,13 +161,22 @@ function usePaneFocus() {
   };
 }
 
-function composerDraft({ board, session, draft, actors }, focused) {
+function composerDraft({ board, session, draft, actors, owner }, focused) {
   const sessionId = session?.id;
-  const target = board?.kind === "board" && focused !== sessionId ? board : session;
+  const editable =
+    board?.kind === "board" ||
+    (owner && board?.kind === "artifact" && board.state.mediaType === "text/html");
+  const target = editable && focused !== sessionId ? board : session;
   const message = draft(sessionId, target?.id);
   const recipient = message.recipient ? actors.get(message.recipient) : target;
 
   return { target, message, recipient };
+}
+
+function promptTitle(actor) {
+  if (actor?.kind === "artifact") return "Edit app";
+
+  return actor?.kind === "board" ? "Ask about board" : "Ask agent";
 }
 
 function WorkspaceSettings({ connected, dialog, owner, setDialog, close }) {
@@ -293,24 +286,51 @@ function Workspace({ client, disconnect, report, drafts }) {
 
     if (!allowed(actor, "prompt")) throw new Error("Ask the owner for prompt access.");
 
-    if (actor.kind === "session") await client.sessions.get(actor.id).submit(text);
-    else await client.actors.get(actor.id).submit(text);
+    if (actor.kind === "artifact") {
+      if (!owner) throw new Error("Only the owner can edit apps.");
+
+      return editApplication(client, actor, text, () => update((value) => value + 1));
+    }
+
+    if (actor.kind === "session") {
+      const request = await client.sessions.get(actor.id).submit(text);
+
+      if (owner)
+        void client.runs
+          .wait(actor.id, request.id)
+          .then((result) => {
+            if (result.status === "completed" && applicationSource(result.output))
+              return preview({ id: request.id, body: result.output });
+          })
+          .catch(report);
+    } else await client.actors.get(actor.id).submit(text);
 
     update((value) => value + 1);
   }
   const { target, message, recipient } = composerDraft(model, focused);
 
+  const visibleSession = useRef(sessionId);
+
+  useEffect(() => {
+    visibleSession.current = sessionId;
+
+    return () => {
+      visibleSession.current = undefined;
+    };
+  }, [sessionId]);
   async function preview(sourceMessage) {
     try {
-      const content = sourceMessage.body
-        .trim()
-        .replace(/^```html\s*/i, "")
-        .replace(/```$/, "");
+      const content = applicationSource(sourceMessage.body);
+
+      if (!content) throw new Error("Ask for a complete HTML document.");
+
       const item = await client.actors.create("artifact", {
         sessionId,
         operationId: "preview-" + sourceMessage.id,
-        initial: { title: "HTML preview", mediaType: "text/html", content },
+        initial: { title: applicationTitle(content), mediaType: "text/html", content },
       });
+
+      if (visibleSession.current !== sessionId) return;
 
       place(item.id, "right");
       await show(item.id);
@@ -426,7 +446,13 @@ function Workspace({ client, disconnect, report, drafts }) {
       <section className="pane board" key={item.id} aria-label={item.state.title}>
         {header(item)}
         {item.kind === "artifact" ? (
-          <Artifact state={item.state} />
+          <Artifact
+            actor={item}
+            client={client}
+            owner={owner}
+            connected={connected}
+            draft={draft("edit/" + item.id)}
+          />
         ) : (
           <>
             <Activity
@@ -499,11 +525,7 @@ function Workspace({ client, disconnect, report, drafts }) {
             onSend={send}
             onAttach={owner ? () => setDialog("board") : undefined}
             promptLabel={
-              connected && allowed(recipient, "prompt")
-                ? recipient?.kind === "board"
-                  ? "Ask about board"
-                  : "Ask agent"
-                : undefined
+              connected && allowed(recipient, "prompt") ? promptTitle(recipient) : undefined
             }
           />
         )}

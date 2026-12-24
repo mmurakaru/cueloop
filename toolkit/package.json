@@ -38,6 +38,7 @@
     "storybook": "storybook dev --no-open -p 6006",
     "build-storybook": "storybook build",
     "check-ui": "tsc -p tsconfig.ui.json",
+    "test-apps": "node --test test/apps.browser.mjs",
     "test-ui": "vitest run --maxWorkers=2"
   },
   "dependencies": {
