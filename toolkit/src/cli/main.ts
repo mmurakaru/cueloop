@@ -89,7 +89,7 @@ async function main() {
 
   if (values.help || !command)
     return console.log(
-      "cueloop workspace [key]\ncueloop serve [--host HOST] [--port PORT] [--public-url URL]\ncueloop api list | describe METHOD | call METHOD [JSON|-] [--json]\ncueloop mcp",
+      "cueloop workspace [key]\ncueloop serve [--host HOST] [--port PORT] [--public-url URL]\ncueloop api list | describe METHOD | call METHOD [JSON|-] [--json]\ncueloop app inspect ACTOR_ID\ncueloop mcp",
     );
 
   if (command === "serve") return serve();
@@ -97,6 +97,11 @@ async function main() {
   using client = await connect();
 
   if (command === "mcp") return await (await import("./mcp.js")).serveMcp(client);
+
+  if (command === "app" && positionals[1] === "inspect" && positionals[2])
+    return console.log(
+      JSON.stringify(await client.api.call("app.inspect", { actorId: positionals[2] })),
+    );
 
   if (command !== "api") throw new Error("Unknown command");
 

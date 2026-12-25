@@ -28,6 +28,7 @@ import {
   type Definition,
   type Handler,
 } from "./contracts.js";
+import type { Inspection } from "./inspection.js";
 import { openStore } from "./store.js";
 
 import { builtins, conversation } from "./builtins.js";
@@ -37,6 +38,7 @@ export function createEngine(
   custom: Definition[],
   origin: () => string,
   present: (id: string) => Principal[],
+  inspection: Inspection,
   execute?: Executor,
   agent = kundi(),
 ) {
@@ -278,9 +280,10 @@ export function createEngine(
   function notify(change: Change) {
     for (const listener of listeners) listener(change);
   }
+  const run = execute ?? agent(store, directory);
   const runs = createRuns(
     store,
-    execute ?? agent(store, directory),
+    (input) => run({ ...input, inspectApps: () => inspection.context(input, store.read) }),
     (caller, id) => access.allows(caller, id, "prompt"),
     save,
     notify,
@@ -399,6 +402,7 @@ export function createEngine(
 
   return {
     call,
+    inspect: (id: string) => inspection.inspect(store.read(id), store.read),
     listeners,
     access,
     pump: runs.pump,

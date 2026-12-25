@@ -1,3 +1,5 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -9,9 +11,13 @@ import { createCueloop } from "@90percent/cueloop";
 import { workspaceAgent } from "../examples/board/priority.js";
 import { publishVersion } from "../examples/board/application.js";
 
-const application = `<html><title>Counter</title><body>
-<button onclick="this.textContent='Clicked'">Count</button>
+const application = `<html><title>Reading list</title><body>
+<section>To read<div>Mountain trails</div><div id="card">River routes</div></section>
+<section id="done">Finished</section>
+<input aria-label="Filter"><input type="password">
+<button onclick="document.querySelector('#done').append(document.querySelector('#card'));this.textContent='Moved'">Move</button>
 <script>
+window.cueloopState = () => ({ archived: ["Island guide"], completed: document.querySelector("#done").childElementCount });
 try { top.location.href="https://example.invalid/escape" } catch { document.body.dataset.framed='yes' }
 try { parent.document.title='unexpected' } catch { document.body.dataset.separate='yes' }
 try { sessionStorage.getItem("token") } catch { document.body.dataset.private='yes' }
@@ -33,13 +39,15 @@ test("run, edit, reopen and restore an isolated app", async (testContext) => {
     execute: workspaceAgent(async (input) => {
       generated.push(input.text);
 
+      if (input.text.includes("Which books are left?")) return "List checked";
+
       if (input.text.includes("slow edit")) {
         await finish.promise;
       }
 
       return input.snapshot.kind === "session"
         ? application
-        : application.replace("Count</button>", "Revised</button>");
+        : application.replace("Move</button>", "Revised</button>");
     }),
   });
   using owner = await createCueloop(host.connection);
@@ -65,30 +73,90 @@ test("run, edit, reopen and restore an isolated app", async (testContext) => {
     }, host.connection.token);
     await page.reload();
     await click("Ask agent");
-    await page.locator("#draft").fill("/agent Build a counter");
+    await page.locator("#draft").fill("/agent Build a reading list");
     await click("Send message");
     const preview = page.frameLocator("iframe");
 
     await preview
       .locator("body[data-framed=yes][data-separate=yes][data-private=yes][data-blocked=yes]")
       .waitFor();
-    await preview.getByText("Count", { exact: true }).click();
+    await preview.getByText("Move", { exact: true }).click();
     await click("Source");
     await click("Preview");
-    await preview.getByText("Clicked").waitFor();
+    await preview.getByText("Moved").waitFor();
     const entry = (await owner.actors.list()).find((item) => item.kind === "artifact");
     const first = await owner.actors.get(entry.id).get();
+
+    const inspect = async () => {
+      const { stdout } = await promisify(execFile)(
+        process.execPath,
+        ["bin/cueloop.js", "app", "inspect", entry.id],
+        {
+          env: {
+            ...process.env,
+            CUELOOP_URL: host.connection.url,
+            CUELOOP_TOKEN: host.connection.token,
+          },
+        },
+      );
+
+      return JSON.parse(stdout);
+    };
+
+    await preview.getByLabel("Filter").fill("travel");
+    await preview.locator("input[type=password]").fill("private-entry");
+    const view = await inspect();
+
+    assert.equal(view.source, application);
+    assert.deepEqual(view.state, { archived: ["Island guide"], completed: 1 });
+    assert.match(view.html, />Moved<\/button>/);
+    assert.match(view.html, /value="travel"/);
+    assert.ok(!view.html.includes("private-entry"));
+    assert.match(view.html, /<section id="done">Finished<div id="card">River routes/);
+    assert.equal(
+      view.text.replaceAll(/\s+/g, " "),
+      "To read Mountain trails Finished River routes Moved",
+    );
+    const invite = await owner.actors.get(entry.id).share({ role: "viewer" });
+    using viewer = await createCueloop({ invite: invite.url });
+
+    await assert.rejects(viewer.api.call("app.inspect", { actorId: entry.id }), {
+      code: "forbidden",
+    });
+    await click("Ask agent");
+    await page.locator("#draft").fill("/agent Which books are left?");
+    await click("Send message");
+    await page.getByText("List checked", { exact: true }).waitFor();
+    assert.ok(generated[1].includes("app inspect " + entry.id));
+    assert.ok(generated[1].includes(JSON.stringify(view.text)));
+
+    assert.ok(generated[1].includes(JSON.stringify(view.state)));
+    assert.ok(!generated[1].includes("private-entry"));
+    await preview.locator("body").evaluate(() => delete window.cueloopState);
+    const legacy = await inspect();
+
+    assert.equal(legacy.state, null);
+    assert.equal(legacy.text, view.text);
 
     await page.getByRole("textbox", { name: "Edit app" }).fill("Change the label");
     await click("Apply edit");
     await preview.getByText("Revised", { exact: true }).waitFor();
-    assert.ok(generated[1].includes("Change the label"));
-    assert.ok(generated[1].includes("Count</button>"));
+    assert.ok(generated[2].includes("Change the label"));
+    assert.ok(generated[2].includes("Move</button>"));
+    assert.ok(generated[2].includes(JSON.stringify(view.text)));
+    const revised = await inspect();
+
+    assert.match(revised.text, /Revised$/);
+    assert.equal(revised.state.completed, 0);
     await assert.rejects(publishVersion(owner, first, application), { code: "conflict" });
     await page.reload();
     await preview.getByText("Revised", { exact: true }).waitFor();
     await page.getByRole("button", { name: /App version/ }).click();
     await page.getByRole("option", { name: "Version 1" }).click();
+    await preview.getByText("Move", { exact: true }).waitFor();
+    await assert.rejects(owner.api.call("app.inspect", { actorId: entry.id }), {
+      code: "not_found",
+    });
     await click("Restore");
     await page.getByText("Version 3", { exact: true }).first().waitFor();
     assert.equal((await owner.actors.get(entry.id).get()).state.content, application);
@@ -104,7 +172,7 @@ test("run, edit, reopen and restore an isolated app", async (testContext) => {
     await publishVersion(
       owner,
       latest,
-      application.replace("Count</button>", "Concurrent</button>"),
+      application.replace("Move</button>", "Concurrent</button>"),
     );
     await preview.getByText("Concurrent", { exact: true }).waitFor();
     finish.resolve();

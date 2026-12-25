@@ -1,5 +1,5 @@
 import { Artifact } from "./application.jsx";
-import { applicationSource, applicationTitle, editApplication } from "./application.js";
+import { applicationSource, applicationTitle } from "./application.js";
 import { development, ProviderDialog, setupRequest, useProviderMode } from "./provider.jsx";
 import * as v from "valibot";
 import { useEffect, useState, useCallback, useRef } from "react";
@@ -161,12 +161,9 @@ function usePaneFocus() {
   };
 }
 
-function composerDraft({ board, session, draft, actors, owner }, focused) {
+function composerDraft({ board, session, draft, actors }, focused) {
   const sessionId = session?.id;
-  const editable =
-    board?.kind === "board" ||
-    (owner && board?.kind === "artifact" && board.state.mediaType === "text/html");
-  const target = editable && focused !== sessionId ? board : session;
+  const target = board?.kind === "board" && focused !== sessionId ? board : session;
   const message = draft(sessionId, target?.id);
   const recipient = message.recipient ? actors.get(message.recipient) : target;
 
@@ -174,8 +171,6 @@ function composerDraft({ board, session, draft, actors, owner }, focused) {
 }
 
 function promptTitle(actor) {
-  if (actor?.kind === "artifact") return "Edit app";
-
   return actor?.kind === "board" ? "Ask about board" : "Ask agent";
 }
 
@@ -285,12 +280,6 @@ function Workspace({ client, disconnect, report, drafts }) {
     if (!connected) throw new Error("Connect a provider before asking the agent.");
 
     if (!allowed(actor, "prompt")) throw new Error("Ask the owner for prompt access.");
-
-    if (actor.kind === "artifact") {
-      if (!owner) throw new Error("Only the owner can edit apps.");
-
-      return editApplication(client, actor, text, () => update((value) => value + 1));
-    }
 
     if (actor.kind === "session") {
       const request = await client.sessions.get(actor.id).submit(text);

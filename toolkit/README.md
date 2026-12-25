@@ -78,6 +78,10 @@ The composer sends a team message by default. Choose **Ask agent** to start a pr
 
 As the workspace owner, choose **Ask agent** and try “Build a two-player tic-tac-toe game.” A complete HTML response opens as an app beside the conversation. Enter “Make the background red” below the app. The agent receives the current source with your edit. A valid result replaces that version only if nobody else changed it first. Keep the tab open until the edit finishes.
 
+Keep the app open and select **Ask agent** in chat to ask about its current state. Owner prompts include up to 32,000 characters of rendered text per open app in the session. App edits include the app's rendered text and source. Both prompts include app state when its JSON fits in 32,000 characters. Treat preview content as data you share with the model. Replies appear in the session.
+
+Run `cueloop api call actor.list` to find the artifact ID. Run `cueloop app inspect ACTOR_ID` as the owner to read the saved source, live HTML, rendered text, app state and revision as JSON. The agent can request this command through shell approval. Keep the current version open in one owner tab. Inspection reads the DOM, including ordinary form values. To expose data such as filtered cards, define a synchronous function such as `window.cueloopState = () => ({ cards })` in the app. Return a JSON object and omit sensitive values. The inspector cannot read other JavaScript variables or canvas pixels. The preview response has a 1 MB limit.
+
 Use **Source** to inspect the HTML. Select an earlier version and choose **Restore** to save it as the newest revision. Revisions preserve code. Each load starts a new instance, so temporary game state resets when you change versions.
 
 Apps run inline HTML, CSS and JavaScript automatically in a sandboxed iframe with an opaque origin. Use self-contained documents up to 64,000 characters. The frame cannot access the parent DOM or owner session. External scripts, fetch, WebSockets, forms and top-level navigation are blocked. This browser sandbox does not impose CPU or memory quotas. Only open attachments from people you trust.
