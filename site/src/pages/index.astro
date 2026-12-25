@@ -38,17 +38,14 @@ import InstallTabs from "../components/InstallTabs.tsx";
           />
         </mask>
       </svg>
-      <span class="eyebrow">Review your coding agent's work</span>
+      <span class="eyebrow">Open source · Self-hosted</span>
       <h1 class="hero__title ht-sans">
-        plan, diff <span class="amp">&amp;</span> review.
+        multiplayer agent toolkit for building malleable software.
       </h1>
-      <p class="hero__lede">
-        cueloop opens your agent's plan or diff in the terminal, where you
-        comment on exact lines and send back a Message it can act on.
-      </p>
+      <p class="hero__lede">Start in chat. Ask an agent to add priorities to a shared board while your team keeps working.</p>
       <div class="hero__meta">
-        <span>Runs in your terminal</span>
-        <span>Pi, Claude Code, Codex &amp; more</span>
+        <span>TypeScript SDK</span>
+        <span>Run from the <a href="https://github.com/mmurakaru/cueloop">repository root</a></span>
       </div>
       <div class="hero__install">
         <InstallTabs client:visible metal />
@@ -67,7 +64,7 @@ import InstallTabs from "../components/InstallTabs.tsx";
           width="2480"
           height="1468"
           decoding="async"
-          alt="A cueloop plan review in the terminal: an offline sync-engine plan with reviewer comments from you and a teammate anchored to the lines."
+          alt="Five connected clients sharing a launch checklist beside the conversation."
         />
         <img
           class="shot shot--light"
@@ -77,7 +74,7 @@ import InstallTabs from "../components/InstallTabs.tsx";
           width="2480"
           height="1468"
           decoding="async"
-          alt="A cueloop plan review in the terminal: an offline sync-engine plan with reviewer comments from you and a teammate anchored to the lines."
+          alt="Five connected clients sharing a launch checklist beside the conversation."
         />
       </div>
     </div>
@@ -90,56 +87,40 @@ import InstallTabs from "../components/InstallTabs.tsx";
     <div class="container">
       <div class="section-head reveal">
         <span class="eyebrow eyebrow--index">01 &middot; The loop</span>
-        <h2>A gate between the plan and the code.</h2>
-        <p style="color:var(--ink-soft)">
-          Your agent proposes a change and waits. You review it in the terminal
-          and send back one Message.
-        </p>
+        <h2>One board, five people and an agent.</h2>
+        <p style="color:var(--ink-soft)">Run the example workspace or use the same APIs in your own interface.</p>
       </div>
       <div class="grid grid--3 reveal">
         <div class="cell">
-          <span class="cell__index">[ propose ]</span>
-          <h3>The agent hands off</h3>
-          <p>
-            The agent opens a cueloop Thread and waits for your Message.
-          </p>
+          <span class="cell__index">[ create ]</span>
+          <h3>Open a session</h3>
+          <p>Send a message and type <code>/board Launch checklist</code>. The board opens beside the conversation.</p>
         </div>
         <div class="cell">
-          <span class="cell__index">[ review ]</span>
-          <h3>You comment</h3>
-          <p>
-            Read it in place. Select a line, quote it, and attach a comment or a
-            suggested change, anchored to the exact text.
-          </p>
+          <span class="cell__index">[ share ]</span>
+          <h3>Invite the team</h3>
+          <p>Give teammates a link to view or edit the board. Keep the rest of the workspace private.</p>
         </div>
         <div class="cell">
-          <span class="cell__index">[ decide ]</span>
-          <h3>The Message returns</h3>
-          <p>
-            Approve or ask for changes. Your comments become one clear Message
-            for the agent.
-          </p>
+          <span class="cell__index">[ preview ]</span>
+          <h3>Try a change</h3>
+          <p>Ask for a priority view. Inspect the proposed change, publish it and roll it back without losing card edits.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- What you review -->
+  <!-- The conversation -->
   <section class="section">
     <div class="container">
       <div class="split reveal">
         <div>
-          <span class="eyebrow eyebrow--index">02 &middot; What you review</span>
-          <h2 style="margin-top:0.9rem">Plan, diff, or review.</h2>
-          <p style="margin-top:1rem;color:var(--ink-soft);max-width:46ch">
-            One primitive per artifact. <code>cueloop plan</code> opens the latest
-            plan an agent proposed. <code>cueloop diff</code> reviews the working
-            tree. <code>cueloop review</code> pulls a pull request into the same
-            surface. Posting comments back is a separate, explicit step.
-          </p>
+          <span class="eyebrow eyebrow--index">02 &middot; The conversation</span>
+          <h2 style="margin-top:0.9rem">Start in chat.</h2>
+          <p style="margin-top:1rem;color:var(--ink-soft);max-width:46ch">The conversation keeps a link to each board. Open a board from the session tree, make a change and return to the same draft.</p>
           <div style="margin-top:1.5rem">
             <a class="btn btn--ghost" href="/docs/concepts/plan-diff-review/"
-              >The three primitives</a
+              >Work with sessions</a
             >
           </div>
         </div>
@@ -153,7 +134,7 @@ import InstallTabs from "../components/InstallTabs.tsx";
             height="829"
             loading="lazy"
             decoding="async"
-            alt="A cueloop diff review of an error-handling change: comments from you and a teammate anchored to the changed lines, with the changed file listed alongside."
+            alt="Two teammates discussing the launch in chat."
           />
           <img
             class="shot shot--light"
@@ -164,26 +145,23 @@ import InstallTabs from "../components/InstallTabs.tsx";
             height="829"
             loading="lazy"
             decoding="async"
-            alt="A cueloop diff review of an error-handling change: comments from you and a teammate anchored to the changed lines, with the changed file listed alongside."
+            alt="Two teammates discussing the launch in chat."
           />
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Prototype review -->
+  <!-- Live changes -->
   <section class="section">
     <div class="container">
       <div class="split split--reverse reveal">
         <div>
-          <span class="eyebrow eyebrow--index">03 &middot; Prototype review</span>
-          <h2 style="margin-top:0.9rem">Prototype.</h2>
-          <p style="margin-top:1rem;color:var(--ink-soft);max-width:46ch">
-            <code>cueloop prototype</code> opens a component design document.
-            Comment on it line by line, as you would on a plan or diff.
-          </p>
+          <span class="eyebrow eyebrow--index">03 &middot; Live changes</span>
+          <h2 style="margin-top:0.9rem">Change the board.</h2>
+          <p style="margin-top:1rem;color:var(--ink-soft);max-width:46ch">An agent can propose a way to group cards and change their priority. The host checks the result in isolation. Give the agent permission to publish for one board revision or review the preview yourself.</p>
           <div style="margin-top:1.5rem">
-            <a class="btn btn--ghost" href="/docs/reference/commands/#open-a-review">The prototype primitive</a>
+            <a class="btn btn--ghost" href="/docs/concepts/html-prototypes/">Preview and publish</a>
           </div>
         </div>
         <div class="split__media">
@@ -196,7 +174,7 @@ import InstallTabs from "../components/InstallTabs.tsx";
             height="911"
             loading="lazy"
             decoding="async"
-            alt="A cueloop prototype review: a component design doc shown as text, its prop API and composition tree, with reviewer comments from you and a teammate anchored to the lines."
+            alt="The shared checklist grouped by priority."
           />
           <img
             class="shot shot--light"
@@ -207,7 +185,7 @@ import InstallTabs from "../components/InstallTabs.tsx";
             height="911"
             loading="lazy"
             decoding="async"
-            alt="A cueloop prototype review: a component design doc shown as text, its prop API and composition tree, with reviewer comments from you and a teammate anchored to the lines."
+            alt="The shared checklist grouped by priority."
           />
         </div>
       </div>
@@ -220,18 +198,8 @@ import InstallTabs from "../components/InstallTabs.tsx";
       <div class="split reveal">
         <div>
           <span class="eyebrow eyebrow--index">04 &middot; Share it</span>
-          <h2 style="margin-top:0.9rem">
-            Hand a plan to a teammate over <em style="font-style:italic;color:var(--accent)"
-              >SSH</em
-            >.
-          </h2>
-          <p style="margin-top:1rem;color:var(--ink-soft);max-width:46ch">
-            Press <strong>Share</strong> and cueloop copies one line. Your
-            teammate pastes <code>ssh &lt;id&gt;@cueloop.dev</code> and the plan
-            opens in <em>their</em> terminal, with your comments already on it.
-            Their notes come back to you attributed to them, over SSH the whole
-            way.
-          </p>
+          <h2 style="margin-top:0.9rem">Give each person <em style="font-style:italic;color:var(--accent)">access</em>.</h2>
+          <p style="margin-top:1rem;color:var(--ink-soft);max-width:46ch">Choose <strong>Share</strong> in a chat or board. Send a single-use link to a teammate. Revoke their access to that item when the work is done.</p>
           <div style="margin-top:1.5rem">
             <a class="btn btn--accent" href="/docs/sharing/">How sharing works</a>
           </div>
@@ -247,41 +215,29 @@ import InstallTabs from "../components/InstallTabs.tsx";
   <section class="section">
     <div class="container">
       <div class="section-head section-head--wide reveal">
-        <span class="eyebrow">Built for the terminal</span>
-        <h2>It runs where you already work.</h2>
+        <span class="eyebrow">The toolkit</span>
+        <h2>Build your own client.</h2>
       </div>
       <div class="grid grid--2 reveal">
         <div class="cell">
           <span class="cell__index">[ precise ]</span>
-          <h3>Notes that stay put</h3>
-          <p>
-            Comments attach to the exact lines they are about, and follow along
-            as the plan or diff changes underneath them.
-          </p>
+          <h3>Keep edits in sync</h3>
+          <p>Subscribe to an actor. A committed edit reaches each connected client with a revision and the identity that made it.</p>
         </div>
         <div class="cell">
-          <span class="cell__index">[ native ]</span>
-          <h3>Made for agents</h3>
-          <p>
-            Your agent pauses for your review, then picks up your feedback and
-            keeps going. Built into Claude Code and Codex.
-          </p>
+          <span class="cell__index">[ agent ]</span>
+          <h3>Connect an agent</h3>
+          <p>Discover methods and their input schemas through the SDK, CLI or MCP. Each request uses the caller’s permissions.</p>
         </div>
         <div class="cell">
           <span class="cell__index">[ anywhere ]</span>
-          <h3>Lives in your terminal</h3>
-          <p>
-            Nothing to host, no account to create. cueloop runs wherever your
-            shell does.
-          </p>
+          <h3>Host it yourself</h3>
+          <p>Start a Node.js host or run the Docker workspace. SQLite keeps sessions, revisions and grants in your data directory.</p>
         </div>
         <div class="cell">
           <span class="cell__index">[ together ]</span>
-          <h3>Nobody's notes get lost</h3>
-          <p>
-            Share a review and everyone's comments come back in one place,
-            attributed and intact.
-          </p>
+          <h3>Recover after a disconnect</h3>
+          <p>Reconnect with the same identity and read the current state. Retry a write with its original operation ID to recover the result.</p>
         </div>
       </div>
     </div>
@@ -294,9 +250,9 @@ import InstallTabs from "../components/InstallTabs.tsx";
         style="text-align:center;display:grid;gap:1.5rem;justify-items:center;padding-block:2rem"
       >
         <span class="eyebrow">Get started</span>
-        <h2 style="max-width:18ch">Review agent-authored work.</h2>
+        <h2 style="max-width:18ch">Open a shared workspace.</h2>
         <div class="hero__actions" style="justify-content:center">
-          <CopyCommand command="curl -fsSL https://cueloop.dev/install.sh | sh" client:visible />
+          <CopyCommand command="docker compose -f toolkit/compose.yaml up -d --build" client:visible />
           <a class="btn" href="/docs/install/">Quickstart</a>
         </div>
       </div>

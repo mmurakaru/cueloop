@@ -1,0 +1,5 @@
+# The dev launcher installs the toolkit from its npm lockfile.
+verifyDepsBeforeRun: false
+packages:
+  - "packages/*"
+  - "packages/integrations/*"

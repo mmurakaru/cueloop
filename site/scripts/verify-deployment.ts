@@ -9,7 +9,7 @@ interface DeploymentCheck {
   location?: string;
 }
 
-const checks: DeploymentCheck[] = [
+export const deploymentChecks: DeploymentCheck[] = [
   { path: "/", expectedStatus: 200, contentType: "text/html", varyOnAccept: true },
   {
     path: "/docs/",
@@ -23,7 +23,7 @@ const checks: DeploymentCheck[] = [
     path: "/docs/sync/",
     expectedStatus: 200,
     contentType: "text/html",
-    bodyIncludes: "General-purpose sync for terminals",
+    bodyIncludes: "A subscription gives the client a current snapshot",
   },
   {
     path: "/docs/sync/quickstart/",
@@ -146,7 +146,7 @@ async function verifyResponse(
 export async function verifyCueloopDeployment(origin: string): Promise<void> {
   const baseUrl = new URL(origin);
 
-  await Promise.all(checks.map((check) => verifyResponse(baseUrl, check)));
+  await Promise.all(deploymentChecks.map((check) => verifyResponse(baseUrl, check)));
 }
 
 if (import.meta.main) {
@@ -154,5 +154,5 @@ if (import.meta.main) {
 
   invariant(origin !== undefined, "usage: bun run verify:deployment -- <origin>");
   await verifyCueloopDeployment(origin);
-  console.log(`Verified ${checks.length} public responses at ${origin}`);
+  console.log(`Verified ${deploymentChecks.length} public responses at ${origin}`);
 }

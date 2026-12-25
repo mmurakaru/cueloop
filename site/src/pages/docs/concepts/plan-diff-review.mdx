@@ -1,75 +1,20 @@
 ---
 layout: ../../../layouts/DocsLayout.astro
-title: Review agent work
+title: "Sessions and boards"
 eyebrow: Docs · Use cueloop
-lede: Open a plan, reply, diff, prototype, or pull request with one command.
+lede: "Keep a conversation and its shared objects together."
 prev: { title: "Install and quickstart", href: "/docs/install/" }
-next: { title: "Review diffs", href: "/docs/concepts/diffs/" }
+next: { title: "Live edits", href: "/docs/concepts/diffs/" }
 ---
 
-The command selects the workflow. Without an ID or title, cueloop opens the
-latest pending Thread of that type.
+## Start in chat
 
-```bash
-cueloop                 # open all pending Threads
-cueloop plan            # open a plan
-cueloop reply           # open an agent response
-cueloop diff            # review working-tree changes
-cueloop pair            # pair on a live workbench with an agent
-cueloop prototype       # review a component design document
-cueloop review 42       # review pull request 42
-```
+Select **New chat**, give the conversation a title and send a message. Type `/board Release checklist` or select **New board**. The host creates the board and saves its link in one transaction. Other clients can open the link if they have access.
 
-## Review a plan or reply
+## Return to a board
 
-`cueloop plan` opens the latest pending plan. Pass a Thread ID or title when
-several plans are open.
+Expand the session in the left panel. Choose a board to open it beside the conversation. On a phone, use the back arrow to return to the chat. The search box matches both session titles and board titles.
 
-`cueloop reply` opens the agent's previous response. Plans and replies use the
-same Thread view. You can comment on text, edit it, and send a Message.
+## Share a subset
 
-## Review working-tree changes
-
-Run `cueloop diff` in a repository with uncommitted changes. cueloop creates a
-Thread from the working tree and opens it in the Changes view. `cueloop pair`
-opens that live workbench with the Project tree focused for code comments.
-
-See [Review diffs](/docs/concepts/diffs/) for Git, JJ, refresh, and source
-selection.
-
-## Review a prototype
-
-Pass a Markdown design document to `cueloop prototype`:
-
-```bash
-cueloop prototype Combobox.md
-```
-
-The document opens in the Thread view. Comments attach to its text. To render
-an HTML mockup instead, see [Review HTML prototypes](/docs/concepts/html-prototypes/).
-
-## Review a pull request
-
-Pass a pull request number or URL to `cueloop review`. Comments stay attached to
-the changed lines. Resolving the Thread stays local. Ask the agent to post when
-you are ready.
-
-`/cueloop:review` runs the review skill configured in Settings. The default is
-the vendored [code-review skill](https://github.com/mattpocock/skills/tree/c55ee46073ed923f86ce59a5eb3b6d895095d1b7/skills/engineering/code-review).
-
-## Review recurring feedback
-
-`cueloop refine` creates a Markdown report from comments in earlier Threads.
-Use it to find repeated feedback.
-
-## Open a specific Thread
-
-Bare `cueloop` opens all pending Threads. Pass an ID or title to most workflow
-commands to open one Thread.
-
-```bash
-cueloop plan ses_20260809210620_13hwi
-cueloop diff "Handle API errors"
-```
-
-See [Commands](/docs/reference/commands/) for all flags and automation commands.
+A chat and its boards have separate grants. To share the conversation and the existing attachments together, select **Include current attachments** when you create the invitation. A board added later needs its own grant.

@@ -1,11 +1,3 @@
-/*
- * Install-method picker: a React Aria Tabs widget over the ways to get cueloop.
- * The native paths lead - a curl one-liner and Homebrew, both node-version
- * independent - with the package managers (npm, bun, pnpm, mise, nix) after.
- * Each panel shows one command with its own copy affordance. Keyboard + ARIA
- * come from react-aria-components; the visual is a bordered terminal-style
- * field with crop-marks.
- */
 import { Tabs, TabList, Tab, TabPanel, Button } from "react-aria-components";
 import { useEffect, useState } from "react";
 import MetalRing from "./MetalRing.tsx";
@@ -40,12 +32,17 @@ interface Method {
 }
 
 const METHODS: Method[] = [
-  { id: "curl", label: "curl", command: "curl -fsSL https://cueloop.dev/install.sh | sh" },
-  { id: "brew", label: "brew", command: "brew tap mmurakaru/tap && brew install cueloop" },
-  { id: "npm", label: "npm", command: "npm i -g cueloop" },
-  { id: "bun", label: "bun", command: "bun add -g cueloop" },
-  { id: "pnpm", label: "pnpm", command: "pnpm add -g cueloop" },
-  { id: "mise", label: "mise", command: "mise use -g npm:cueloop" },
+  {
+    id: "docker",
+    label: "Docker",
+    command: "docker compose -f toolkit/compose.yaml up -d --build",
+  },
+  {
+    id: "node",
+    label: "Node.js",
+    command: "cd toolkit && npm ci && npm run build && node bin/cueloop.js workspace",
+  },
+  { id: "npm", label: "npm", command: "cd toolkit && npm ci && npm pack" },
 ];
 
 function CommandRow({ command, metal }: { command: string; metal?: boolean }) {

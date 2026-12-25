@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { deploymentChecks } from "../../scripts/verify-deployment";
 import config from "../../astro.config.mjs";
 
 const siteRoot = fileURLToPath(new URL("../..", import.meta.url));
@@ -24,13 +25,25 @@ describe("site render settings", () => {
     }
   }, 30000);
 
+  for (const check of deploymentChecks) {
+    const { path, expectedStatus, contentType, bodyIncludes } = check;
+
+    if (expectedStatus !== 200 || contentType !== "text/html" || !bodyIncludes) continue;
+
+    test(`the built page at ${path} contains the text checked after deployment`, () => {
+      expect(readBuiltFile(join(path, "index.html"))).toContain(bodyIncludes);
+    });
+  }
+
   test("keeps literal dashes and inline spaces in the built site", () => {
     const installPage = readBuiltFile("docs/install/index.html");
     const homePage = readBuiltFile("index.html");
 
     expect(installPage).toContain("cueloop --version");
     expect(installPage).not.toContain("cueloop \u2013version");
-    expect(homePage).toContain('plan, diff <span class="amp">&amp;</span> review.');
+    expect(homePage.match(/<h1[^>]*>([^<]*)<\/h1>/)?.[1]?.trim()).toBe(
+      "multiplayer agent toolkit for building malleable software.",
+    );
   });
 
   test("the configured markdown processor leaves punctuation literal", async () => {

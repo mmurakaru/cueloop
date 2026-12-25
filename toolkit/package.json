@@ -1,0 +1,78 @@
+{
+  "name": "@90percent/cueloop",
+  "version": "0.0.0",
+  "description": "Cueloop is a multiplayer agent toolkit for building malleable software.",
+  "homepage": "https://www.cueloop.dev",
+  "bugs": "https://github.com/mmurakaru/cueloop/issues",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mmurakaru/cueloop.git",
+    "directory": "toolkit"
+  },
+  "bin": {
+    "cueloop": "./bin/cueloop.js"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "examples/board"
+  ],
+  "type": "module",
+  "types": "./dist/client/index.d.ts",
+  "exports": {
+    ".": "./dist/client/index.js",
+    "./server": "./dist/server/index.js",
+    "./sync": "./dist/sync.js",
+    "./kundi": "./dist/server/executor.js"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/build-workspace.mjs",
+    "prepack": "npm run build",
+    "test": "node --test test/packed-board.test.mjs test/setup.test.mjs",
+    "storybook": "storybook dev --no-open -p 6006",
+    "build-storybook": "storybook build",
+    "check-ui": "tsc -p tsconfig.ui.json",
+    "test-apps": "node --test test/apps.browser.mjs",
+    "test-ui": "vitest run --maxWorkers=2"
+  },
+  "dependencies": {
+    "@90percent/kundi": "0.1.0-beta.13",
+    "@modelcontextprotocol/server": "2.6.0",
+    "@valibot/to-json-schema": "1.8.1",
+    "quickjs-emscripten": "0.32.0",
+    "valibot": "^1.6.0",
+    "ws": "8.23.4",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "11.0.8",
+    "@storybook/addon-docs": "11.0.8",
+    "@storybook/addon-vitest": "11.0.8",
+    "@storybook/react-vite": "11.0.8",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.2",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitest/browser-playwright": "5.1.2",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "react": "19.3.1",
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1",
+    "react-resizable-panels": "4.27.7",
+    "storybook": "11.0.8",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=24.12.0"
+  }
+}

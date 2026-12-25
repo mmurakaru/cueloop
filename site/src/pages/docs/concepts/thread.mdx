@@ -1,39 +1,24 @@
 ---
 layout: ../../../layouts/DocsLayout.astro
-title: Threads
+title: "Actors and principals"
 eyebrow: Docs · Understand cueloop
-lede: A Thread keeps the work, comments, Messages, and revisions together.
+lede: "Separate who acts from what changes."
 prev: { title: "Connect coding agents", href: "/docs/agents/" }
-next: { title: "Comments", href: "/docs/concepts/comments/" }
+next: { title: "Messages", href: "/docs/concepts/comments/" }
 ---
 
-A Thread is the unit of review in cueloop. It contains:
+## Principal
 
-- the plan, reply, diff, prototype, or pull request you are reviewing,
-- comments attached to exact text, and
-- Messages sent between you and the agent.
+A principal identifies a person, agent or service. The host authenticates the connection and attributes edits to that identity.
 
-## Revisions stay in one Thread
+## Actor
 
-When an agent responds to feedback, cueloop adds the revision to the existing
-Thread. You do not get a new item for every round.
+An actor is a shared object with a stable ID, state and methods. A session is an actor. A board is another actor. The application defines how a call changes its state.
 
-Comments remain attached when their quoted text still exists. If cueloop
-cannot match a comment safely, it marks the comment as outdated instead
-of attaching it to the wrong text.
+## Grant
 
-## Thread status
+A grant associates one principal with permitted actions on one actor. A person can edit a chat and have read-only access to the board it links to. The server checks the grant for each request and subscription.
 
-A pending Thread is waiting for a Message. Approve or Changes completes
-that review round. Comment sends feedback while leaving the Thread open.
+## Workspace
 
-Each Thread has an ID that starts with `ses_`. You can use the ID with any
-command that accepts a Thread.
-
-```bash
-cueloop ses_20260809210620_13hwi
-```
-
-Read [Comments](/docs/concepts/comments/) next, or use
-[History](/docs/concepts/history/) when you need to explore an
-alternative without replacing the current work.
+A workspace groups related actors. Its ID is a filter for discovery. A shared workspace ID alone does not grant access.

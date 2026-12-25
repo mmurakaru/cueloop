@@ -18,7 +18,7 @@ export const cueloopOpenApiSpec = {
     title: "cueloop public discovery API",
     version: "1.0.0",
     description:
-      "Read-only product metadata for agents and developer tools. Review operations run through the cueloop CLI and coding-agent integrations.",
+      "Read-only product metadata for agents and developer tools. Use your own server for actor operations.",
     license: {
       name: "Apache-2.0",
       identifier: "Apache-2.0",
@@ -64,7 +64,7 @@ export const cueloopOpenApiSpec = {
         operationId: "getCueloopCapabilities",
         summary: "List cueloop capabilities",
         description:
-          "Returns supported review workflows, review actions, integrations, and collaboration protocol.",
+          "Returns supported workflows, review actions, integrations, and collaboration protocol.",
         responses: {
           "200": {
             description: "The supported cueloop capabilities.",
@@ -145,7 +145,7 @@ export const cueloopOpenApiSpec = {
             type: "object",
             required: ["protocol", "documentation"],
             properties: {
-              protocol: { type: "string", enum: ["SSH"] },
+              protocol: { type: "string", enum: ["WebSocket"] },
               documentation: { type: "string", format: "uri" },
             },
           },

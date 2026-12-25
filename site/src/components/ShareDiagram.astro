@@ -1,19 +1,9 @@
----
-/**
- * The SSH share loop as a theme-adaptive diagram: your terminal mints a link,
- * cueloop.dev holds an encrypted blob, a teammate opens it over SSH, and their
- * comments come back attributed. Replaces the old static share screenshot.
- * A vertical flow so it reads cleanly inside a narrow half-width column and
- * never wraps a label mid-word. Colors read from the site tokens (light/dark).
- */
----
-
-<figure class="sharemap" aria-label="How sharing works: you share a plan over SSH, a teammate comments in their own terminal, and their notes come back attributed to them.">
+<figure class="sharemap" aria-label="A teammate opens a single-use link. The server checks their grants before it sends updates.">
   <div class="node">
     <span class="node__label">you</span>
     <div class="node__body">
-      <span class="node__title">cueloop share</span>
-      <span class="node__sub">a plan, held locally</span>
+      <span class="node__title">Share a session</span>
+      <span class="node__sub">choose who can edit</span>
     </div>
   </div>
 
@@ -22,14 +12,14 @@
       <line x1="6" y1="0" x2="6" y2="26" />
       <polygon points="1,26 11,26 6,34" />
     </svg>
-    <span class="link__cap">ssh &middot; one encrypted blob</span>
+    <span class="link__cap">single-use invitation</span>
   </div>
 
   <div class="node node--hub">
-    <span class="node__label">cueloop.dev</span>
+    <span class="node__label">your server</span>
     <div class="node__body">
-      <span class="node__title">encrypted store</span>
-      <span class="node__sub">reached only by its short, unguessable link</span>
+      <span class="node__title">check access</span>
+      <span class="node__sub">save a grant for this identity</span>
     </div>
   </div>
 
@@ -38,14 +28,14 @@
       <line x1="6" y1="0" x2="6" y2="26" />
       <polygon points="1,26 11,26 6,34" />
     </svg>
-    <span class="link__cap">ssh &lt;id&gt;@cueloop.dev</span>
+    <span class="link__cap">authorized updates</span>
   </div>
 
   <div class="node">
     <span class="node__label">teammate</span>
     <div class="node__body">
-      <span class="node__title">opens in their terminal</span>
-      <span class="node__sub">your notes already on it</span>
+      <span class="node__title">open in a browser</span>
+      <span class="node__sub">read the current revision</span>
     </div>
   </div>
 
@@ -54,7 +44,7 @@
       <line x1="6" y1="8" x2="6" y2="34" />
       <polygon points="1,8 11,8 6,0" />
     </svg>
-    <span class="return__cap">comments come back, attributed to them</span>
+    <span class="return__cap">edits appear in every connected client</span>
   </div>
 </figure>
 
