@@ -115,25 +115,25 @@ export function createInspection() {
 
     return Promise.all(
       open.map(async (id): Promise<Fields> => {
-        const app = actor.id === id ? actor : read(id);
-        const info: Fields = {
+        const application = actor.id === id ? actor : read(id);
+        const applicationContext: Fields = {
           id,
-          revision: app.revision,
-          title: app.state.title ?? null,
+          revision: application.revision,
+          title: application.state.title ?? null,
           text: null,
         };
 
-        const view = await inspect(app, read).catch(() => null);
+        const view = await inspect(application, read).catch(() => null);
 
-        if (!view) return info;
+        if (!view) return applicationContext;
 
         const includeState = JSON.stringify(view.state).length <= 32000;
 
-        info.text = view.text.slice(0, 32000);
-        info.state = includeState ? view.state : null;
-        info.truncated = view.text.length > 32000 || !includeState;
+        applicationContext.text = view.text.slice(0, 32000);
+        applicationContext.state = includeState ? view.state : null;
+        applicationContext.truncated = view.text.length > 32000 || !includeState;
 
-        return info;
+        return applicationContext;
       }),
     );
   }

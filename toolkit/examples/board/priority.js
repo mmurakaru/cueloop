@@ -3,8 +3,8 @@ import { evaluatePreview, v } from "@90percent/cueloop/server";
 
 import { transformation, publication } from "./publication.js";
 
-const cli = fileURLToPath(new URL("../../bin/cueloop.js", import.meta.url));
-const inspectCommand = "node '" + cli.replaceAll("'", "'\\''") + "' app inspect ";
+const commandLinePath = fileURLToPath(new URL("../../bin/cueloop.js", import.meta.url));
+const inspectCommand = "node '" + commandLinePath.replaceAll("'", "'\\''") + "' app inspect ";
 
 const exampleSource = `cards => ({
   groups: ["High","Normal","Low"].map(key=>({key,label:key})),
