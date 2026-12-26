@@ -1,5 +1,13 @@
 # @cueloop/sdk
 
+## 0.1.0-alpha.126
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cueloop/daemon@0.1.0-alpha.126
+  - @cueloop/schema@0.1.0-alpha.126
+
 ## 0.1.0-alpha.125
 
 ### Patch Changes
