@@ -19,7 +19,8 @@ import {
 import * as v from "valibot";
 import { fields, asFields, decode, identifier, json, type Definition } from "./contracts.js";
 import { createEngine } from "./engine.js";
-import { owner, secret, subject } from "./store.js";
+import { createInspection } from "./inspection.js";
+import { isOwner, owner, secret, subject } from "./store.js";
 export { v };
 export { evaluatePreview } from "./preview.js";
 export { defineActor } from "./contracts.js";
@@ -81,11 +82,13 @@ async function listen(options: ServerOptions, lock: DatabaseSync) {
     return [...people.values()];
   }
   const origin = options.publicURL ? new URL(options.publicURL).origin : undefined;
+  const inspection = createInspection();
   const engine = createEngine(
     options.directory,
     options.actors?.map((actor) => actor.definition) ?? [],
     () => origin ?? connection.url,
     present,
+    inspection,
     options.execute,
     options.agent,
   );
@@ -106,12 +109,23 @@ async function listen(options: ServerOptions, lock: DatabaseSync) {
 
     return credentials;
   }
-  function handle(socket: Socket, method: string, input: Fields): Json {
+  async function handle(socket: Socket, method: string, input: Fields): Promise<Json> {
     if (method === "connect") return connect(socket, input);
 
     const caller = socket.data.principal;
 
     if (!caller) reject("unauthorized", "Sign in first");
+
+    if (method.startsWith("app.")) {
+      if (!isOwner(caller)) reject("forbidden", "Only the owner can inspect app previews");
+
+      if (method === "app.register") return inspection.register(socket, input);
+
+      if (method === "app.result") return inspection.receive(socket, input);
+
+      if (method === "app.inspect")
+        return engine.inspect(decode(identifier, input.actorId ?? null));
+    }
 
     if (method === "watch") {
       const actorId = decode(identifier, input.actorId ?? null);
@@ -161,14 +175,14 @@ async function listen(options: ServerOptions, lock: DatabaseSync) {
     for (const socket of peers)
       if (socket.data.subscriptions.has(change.actorId)) update(socket, change.actorId, change);
   });
-  function receive(socket: Socket, message: RawData) {
+  async function receive(socket: Socket, message: RawData) {
     let id = "";
 
     try {
       const frame = decode(requestSchema, JSON.parse(String(message)));
 
       id = frame.id;
-      const result = handle(socket, frame.method, asFields(frame.params));
+      const result = await handle(socket, frame.method, asFields(frame.params));
 
       if (frame.method.startsWith("permission.")) reconcile();
 
@@ -221,7 +235,10 @@ async function listen(options: ServerOptions, lock: DatabaseSync) {
     const data: Peer = { subscriptions: new Set() };
     const socket = Object.assign(peer, { data });
 
-    socket.on("close", () => peers.delete(socket));
+    socket.on("close", () => {
+      peers.delete(socket);
+      inspection.close(socket);
+    });
     socket.on("error", () => socket.terminate());
     socket.on("message", (message) => receive(socket, message));
   });

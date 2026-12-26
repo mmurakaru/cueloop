@@ -5,6 +5,7 @@ import type { Principal, Snapshot, Fields } from "../protocol.js";
 import type { Store } from "./store.js";
 
 export interface Execution {
+  readonly inspectApps?: () => Promise<Fields[]>;
   readonly snapshot: Snapshot;
   readonly progress: (message: string) => void;
   readonly actorId: string;

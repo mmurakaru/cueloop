@@ -42,6 +42,12 @@ const change = v.strictObject({
   by: principal,
 });
 const frame = v.union([
+  v.strictObject({
+    event: v.literal("inspect"),
+    actorId: v.string(),
+    revision: v.number(),
+    requestId: v.string(),
+  }),
   v.strictObject({ id: v.string(), result: valueSchema }),
   v.strictObject({
     id: v.string(),
@@ -63,6 +69,7 @@ export async function connect(options: Connection | { invite: string }) {
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(url);
 
+  const previews = new Map<string, { revision: number; capture: () => Promise<Fields> }>();
   const subscriptions = new Map<string, Set<Watcher>>();
   const pending = new Map<string, ReturnType<typeof Promise.withResolvers<Json>>>();
   const ready = Promise.withResolvers<void>();
@@ -96,6 +103,19 @@ export async function connect(options: Connection | { invite: string }) {
     }
 
     if ("event" in response) {
+      if (response.event === "inspect") {
+        const { actorId, revision, requestId } = response;
+        const preview = previews.get(actorId);
+        const capture =
+          preview?.revision === revision
+            ? preview.capture().catch(() => null)
+            : Promise.resolve(null);
+
+        void capture.then((view) => call("app.result", { requestId, view })).catch(() => {});
+
+        return;
+      }
+
       const watchers = subscriptions.get(response.actorId);
 
       if (!watchers) return;
@@ -174,5 +194,19 @@ export async function connect(options: Connection | { invite: string }) {
     return stop;
   }
 
-  return { call, close, credentials, subscribe, endpoint };
+  function registerPreview(actorId: string, revision: number, capture: () => Promise<Fields>) {
+    const preview = { revision, capture };
+
+    previews.set(actorId, preview);
+    void call("app.register", { actorId, revision }).catch(() => {});
+
+    return () => {
+      if (previews.get(actorId) !== preview) return;
+
+      previews.delete(actorId);
+      void call("app.register", { actorId, revision: null }).catch(() => {});
+    };
+  }
+
+  return { call, close, credentials, subscribe, endpoint, registerPreview };
 }

@@ -15,7 +15,14 @@ import {
 export type * from "../protocol.js";
 
 export async function createCueloop(source: Connection | { invite: string }) {
-  const { call, close, credentials, subscribe: watch, endpoint } = await connect(source);
+  const {
+    call,
+    close,
+    credentials,
+    registerPreview,
+    subscribe: watch,
+    endpoint,
+  } = await connect(source);
 
   function get(actorId: string, kind?: string) {
     const read = () => call<Snapshot>("actor.get", { actorId });
@@ -174,6 +181,7 @@ export async function createCueloop(source: Connection | { invite: string }) {
 
   return {
     server,
+    registerPreview,
     sessions,
     runs,
     approvals,
