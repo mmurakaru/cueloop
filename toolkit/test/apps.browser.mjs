@@ -42,7 +42,7 @@ test("run, edit, reopen and restore an isolated app", async (testContext) => {
       if (input.text.includes("Which books are left?")) return "List checked";
 
       if (input.text.endsWith('"request":"How many?"}'))
-        return JSON.stringify({ answer: "Two items remain." });
+        return JSON.stringify({ answer: "Two items remain." + " More detail.".repeat(100) });
 
       if (input.text.includes("slow edit")) {
         await finish.promise;
@@ -166,8 +166,24 @@ test("run, edit, reopen and restore an isolated app", async (testContext) => {
     await history.getByText("Two items remain.").waitFor();
     assert.equal((await owner.actors.get(entry.id).get()).revision, 2);
     assert.ok(!(await page.locator("#messages").innerText()).includes("How many?"));
+    await page.routeWebSocket("**/socket", (socket) => {
+      const server = socket.connectToServer();
+      let interrupted = false;
+
+      socket.onMessage((message) => {
+        const request = JSON.parse(message);
+
+        if (!interrupted && request.method === "run.get") {
+          interrupted = true;
+          socket.send(
+            JSON.stringify({ id: request.id, error: { code: "busy", message: "Try again" } }),
+          );
+        } else server.send(message);
+      });
+    });
     await page.reload();
     await click("Show app chat");
+    await click("Retry loading reply");
     await history.getByText("Two items remain.").waitFor();
     await preview.getByText("Revised", { exact: true }).waitFor();
     await page.getByRole("button", { name: /App version/ }).click();

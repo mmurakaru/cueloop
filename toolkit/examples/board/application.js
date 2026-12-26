@@ -76,7 +76,9 @@ function revise(source, edits) {
   const parts = [];
   let cursor = 0;
 
-  for (const { start, end, replace } of ranges.toSorted((a, b) => a.start - b.start)) {
+  for (const { start, end, replace } of ranges.toSorted(
+    (leftRange, rightRange) => leftRange.start - rightRange.start,
+  )) {
     if (start < cursor) throw new Error("The edits overlap. Try one change at a time.");
 
     parts.push(source.slice(cursor, start), replace);

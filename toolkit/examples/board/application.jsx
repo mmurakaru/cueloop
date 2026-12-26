@@ -108,7 +108,7 @@ function AppAnswer({ run, client }) {
   const [output, setOutput] = useState();
 
   useEffect(() => {
-    if (run.output !== undefined || run.status !== "completed") return;
+    if (output !== undefined || run.output !== undefined || run.status !== "completed") return;
 
     let closed = false;
 
@@ -117,14 +117,14 @@ function AppAnswer({ run, client }) {
         if (!closed) setOutput(result.output);
       },
       () => {
-        if (!closed) setOutput("");
+        if (!closed) setOutput(null);
       },
     );
 
     return () => {
       closed = true;
     };
-  }, [client, run.actorId, run.id, run.output, run.status]);
+  }, [client, run.actorId, run.id, run.output, run.status, output]);
 
   if (run.status === "cancelled") return "Stopped.";
 
@@ -134,6 +134,17 @@ function AppAnswer({ run, client }) {
   const body = run.output ?? output;
 
   if (body === undefined) return "Loading reply…";
+
+  if (body === null)
+    return (
+      <Action
+        onPress={() => {
+          setOutput(undefined);
+        }}
+      >
+        Retry loading reply
+      </Action>
+    );
 
   const reply = applicationResponse(body);
 
