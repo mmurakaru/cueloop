@@ -1,5 +1,13 @@
 # @cueloop/browser
 
+## 0.1.0-alpha.126
+
+### Patch Changes
+
+- [#775](https://github.com/mmurakaru/cueloop/pull/775) [`0eac78e`](https://github.com/mmurakaru/cueloop/commit/0eac78e328e68b016ad4c32326f94d31d7fe471e) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update OpenTUI, TanStack Virtual and Puppeteer.
+
+- [#804](https://github.com/mmurakaru/cueloop/pull/804) [`1758b9d`](https://github.com/mmurakaru/cueloop/commit/1758b9d34cb8339f8d8640cfcca7c3fdd4d7cbf9) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update Puppeteer, Zustand and the MCP server SDK.
+
 ## 0.1.0-alpha.125
 
 No changes in this release.

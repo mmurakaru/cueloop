@@ -1,5 +1,15 @@
 # @cueloop/gateway
 
+## 0.1.0-alpha.126
+
+### Patch Changes
+
+- [#775](https://github.com/mmurakaru/cueloop/pull/775) [`0eac78e`](https://github.com/mmurakaru/cueloop/commit/0eac78e328e68b016ad4c32326f94d31d7fe471e) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update OpenTUI, TanStack Virtual and Puppeteer.
+- Updated dependencies [[`0eac78e`](https://github.com/mmurakaru/cueloop/commit/0eac78e328e68b016ad4c32326f94d31d7fe471e), [`1758b9d`](https://github.com/mmurakaru/cueloop/commit/1758b9d34cb8339f8d8640cfcca7c3fdd4d7cbf9)]:
+  - @cueloop/client@0.1.0-alpha.126
+  - @cueloop/daemon@0.1.0-alpha.126
+  - @cueloop/schema@0.1.0-alpha.126
+
 ## 0.1.0-alpha.125
 
 ### Patch Changes

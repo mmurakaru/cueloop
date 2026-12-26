@@ -1,6 +1,6 @@
 {
   "name": "@cueloop/sdk",
-  "version": "0.1.0-alpha.125",
+  "version": "0.1.0-alpha.126",
   "description": "Cueloop Thread review, agent prompts and workspace sync with Promises and Effect",
   "homepage": "https://github.com/mmurakaru/cueloop#readme",
   "bugs": {
@@ -25,8 +25,8 @@
     "access": "public"
   },
   "dependencies": {
-    "@cueloop/daemon": "0.1.0-alpha.125",
-    "@cueloop/schema": "0.1.0-alpha.125",
+    "@cueloop/daemon": "0.1.0-alpha.126",
+    "@cueloop/schema": "0.1.0-alpha.126",
     "effect": "^4.2.1"
   },
   "engines": {

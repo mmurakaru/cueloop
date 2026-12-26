@@ -1,6 +1,6 @@
 {
   "name": "@cueloop/adapters",
-  "version": "0.1.0-alpha.125",
+  "version": "0.1.0-alpha.126",
   "description": "cueloop adapters for coding agents: Claude Code, pi, and Codex",
   "homepage": "https://github.com/mmurakaru/cueloop#readme",
   "bugs": {
@@ -46,9 +46,9 @@
   },
   "dependencies": {
     "@90percent/kundi": "0.1.0-beta.11",
-    "@cueloop/daemon": "0.1.0-alpha.125",
-    "@cueloop/schema": "0.1.0-alpha.125",
-    "@cueloop/sync": "0.1.0-alpha.125",
+    "@cueloop/daemon": "0.1.0-alpha.126",
+    "@cueloop/schema": "0.1.0-alpha.126",
+    "@cueloop/sync": "0.1.0-alpha.126",
     "@earendil-works/chord": "1.10.0",
     "@earendil-works/pi-ai": "1.10.0",
     "@earendil-works/pi-durable": "1.10.0",
