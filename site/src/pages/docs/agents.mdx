@@ -9,11 +9,11 @@ next: { title: "Actors and principals", href: "/docs/concepts/thread/" }
 
 ## Run the example
 
-The included example runs a priority transformation locally without a provider account. To use Kundi, sign in on the trusted host and set `CUELOOP_MODEL` to an available model. For Docker, run `docker compose exec workspace node node_modules/@90percent/kundi/kundi.mjs login openai` from the toolkit directory and recreate the container with the model set.
+Run `pnpm run dev` from the repository root. Choose a provider when the workspace opens or use **Settings → Connect provider** later. You can use team chat and boards without a provider. For Docker, run `docker compose exec workspace node node_modules/@90percent/kundi/kundi.mjs login openai` from the toolkit directory and recreate the container with `CUELOOP_MODEL` set to an available model.
 
 ## Request a change
 
-Type `/agent` followed by a prompt. With a board open, ask for a priority view. In chat alone, the prompt targets the session. On a phone, use the prompt field inside the board. The run panel shows the requester, progress and status.
+Send a prompt in chat. With a connected provider and prompt access, **Agent** is selected by default. Choose **Team** to message people. Each board and app has its own composer. Request priorities inside the board, or ask for changes below a running app.
 
 A shell request waits for the owner. Check the directory and exact command before choosing **Allow once** or **Deny**. Only use the host agent in a trusted environment. The isolated preview runs separately from agent tools.
 

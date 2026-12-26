@@ -41,13 +41,16 @@ test("run, edit, reopen and restore an isolated app", async (testContext) => {
 
       if (input.text.includes("Which books are left?")) return "List checked";
 
+      if (input.text.endsWith('"request":"How many?"}'))
+        return JSON.stringify({ answer: "Two items remain." + " More detail.".repeat(100) });
+
       if (input.text.includes("slow edit")) {
         await finish.promise;
       }
 
       return input.snapshot.kind === "session"
         ? application
-        : application.replace("Move</button>", "Revised</button>");
+        : JSON.stringify({ edits: [{ find: "Move</button>", replace: "Revised</button>" }] });
     }),
   });
   using owner = await createCueloop(host.connection);
@@ -72,8 +75,7 @@ test("run, edit, reopen and restore an isolated app", async (testContext) => {
       sessionStorage.token = token;
     }, host.connection.token);
     await page.reload();
-    await click("Ask agent");
-    await page.locator("#draft").fill("/agent Build a reading list");
+    await page.locator("#draft").fill("Build a reading list");
     await click("Send message");
     const preview = page.frameLocator("iframe");
 
@@ -81,6 +83,15 @@ test("run, edit, reopen and restore an isolated app", async (testContext) => {
       .locator("body[data-framed=yes][data-separate=yes][data-private=yes][data-blocked=yes]")
       .waitFor();
     await preview.getByText("Move", { exact: true }).click();
+    await page.locator(".board").getByRole("button", { name: "Maximize pane" }).click();
+    await preview.getByText("Moved").waitFor();
+    assert.ok(!(await page.locator("#draft").isVisible()));
+    await click("Restore panes");
+    await page.setViewportSize({ width: 375, height: 750 });
+    await click("Back to chat");
+    await click("Reading list Interactive app");
+    await preview.getByText("Moved").waitFor();
+    await page.setViewportSize({ width: 1280, height: 800 });
     await click("Source");
     await click("Preview");
     await preview.getByText("Moved").waitFor();
@@ -123,8 +134,7 @@ test("run, edit, reopen and restore an isolated app", async (testContext) => {
     await assert.rejects(viewer.api.call("app.inspect", { actorId: entry.id }), {
       code: "forbidden",
     });
-    await click("Ask agent");
-    await page.locator("#draft").fill("/agent Which books are left?");
+    await page.locator("#draft").fill("Which books are left?");
     await click("Send message");
     await page.getByText("List checked", { exact: true }).waitFor();
     assert.ok(generated[1].includes("app inspect " + entry.id));
@@ -149,7 +159,32 @@ test("run, edit, reopen and restore an isolated app", async (testContext) => {
     assert.match(revised.text, /Revised$/);
     assert.equal(revised.state.completed, 0);
     await assert.rejects(publishVersion(owner, first, application), { code: "conflict" });
+    await page.getByRole("textbox", { name: "Edit app" }).fill("How many?");
+    await click("Apply edit");
+    const history = page.getByRole("log", { name: "App chat" });
+
+    await history.getByText("Two items remain.").waitFor();
+    assert.equal((await owner.actors.get(entry.id).get()).revision, 2);
+    assert.ok(!(await page.locator("#messages").innerText()).includes("How many?"));
+    await page.routeWebSocket("**/socket", (socket) => {
+      const server = socket.connectToServer();
+      let interrupted = false;
+
+      socket.onMessage((message) => {
+        const request = JSON.parse(message);
+
+        if (!interrupted && request.method === "run.get") {
+          interrupted = true;
+          socket.send(
+            JSON.stringify({ id: request.id, error: { code: "busy", message: "Try again" } }),
+          );
+        } else server.send(message);
+      });
+    });
     await page.reload();
+    await click("Show app chat");
+    await click("Retry loading reply");
+    await history.getByText("Two items remain.").waitFor();
     await preview.getByText("Revised", { exact: true }).waitFor();
     await page.getByRole("button", { name: /App version/ }).click();
     await page.getByRole("option", { name: "Version 1" }).click();
@@ -188,6 +223,75 @@ test("run, edit, reopen and restore an isolated app", async (testContext) => {
     assert.equal(new URL(page.url()).origin, host.connection.url);
     assert.deepEqual(requests, []);
   } finally {
+    await browser.close();
+  }
+});
+
+test("private new sessions, agent progress, team routing and keyboard search", async (context) => {
+  const directory = await mkdtemp(join(tmpdir(), "routing-test-"));
+
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  const html = await readFile(new URL("../dist/workspace.html", import.meta.url), "utf8");
+  const prompts = [];
+  const finish = Promise.withResolvers();
+  using host = await createServer({
+    directory,
+    port: 0,
+    page: html.replace('data-agent="offline"', 'data-agent="connected"'),
+    execute: async (input) => {
+      prompts.push(input.text);
+      input.progress("Drafting an answer");
+      await finish.promise;
+
+      return "Ready to go";
+    },
+  });
+  using owner = await createCueloop(host.connection);
+  const shared = await owner.sessions.create({ title: "New chat" });
+  const browser = await chromium.launch();
+
+  try {
+    const page = await browser.newPage();
+
+    page.setDefaultTimeout(6000);
+    await page.goto(host.connection.url);
+    await page.evaluate((token) => {
+      sessionStorage.token = token;
+    }, host.connection.token);
+    await page.reload();
+    const click = (name) => page.getByRole("button", { name, exact: true }).click();
+
+    await click("New chat");
+    await page.waitForFunction(
+      (id) => sessionStorage.session && sessionStorage.session !== id,
+      shared.id,
+    );
+    const field = page.locator("#draft");
+
+    await field.fill("A private question");
+    await field.press("Enter");
+    await page.getByText("Drafting an answer").waitFor();
+    finish.resolve();
+    await page.getByText("Ready to go").waitFor();
+    assert.equal((await owner.actors.get(shared.id).get()).state.messages.length, 0);
+    await page.locator("#composer .react-aria-Select button").click();
+    await page.getByRole("option", { name: "Team" }).click();
+    await field.fill("discard");
+    await field.fill("");
+    await field.fill("Team update");
+    await field.press("Enter");
+    await page.locator("#messages").getByText("Team update", { exact: true }).waitFor();
+    await field.fill("Another update");
+    await field.press("Enter");
+    await page.locator("#messages").getByText("Another update", { exact: true }).waitFor();
+    assert.deepEqual(prompts, ["A private question"]);
+    await click("Toggle sessions");
+    await page.keyboard.press("Control+k");
+    await page.locator("#search:focus").fill("private");
+    await page.locator("#search").press("Enter");
+    await page.getByRole("button", { name: /Team Send to/ }).waitFor();
+  } finally {
+    finish.resolve();
     await browser.close();
   }
 });

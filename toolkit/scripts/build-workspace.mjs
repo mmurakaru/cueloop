@@ -12,7 +12,11 @@ async function asset(name, mediaType) {
 const logo = await asset("cueloop.svg", "image/svg+xml");
 const font = await asset("hanken-grotesk.woff2", "font/woff2");
 const template = await readFile(directory + "index.html", "utf8");
-const styles = await readFile(directory + "workspace.css", "utf8");
+const styles = (
+  await Promise.all(
+    ["workspace.css", "ui/sidebar.css"].map((file) => readFile(directory + file, "utf8")),
+  )
+).join("\n");
 const bundle = await build({
   entryPoints: [directory + "client.jsx"],
   bundle: true,

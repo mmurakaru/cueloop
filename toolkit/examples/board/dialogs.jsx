@@ -65,7 +65,7 @@ export function NameDialog({ title, onCreate, onClose }) {
   );
 }
 
-export function ShareDialog({ client, actor, onClose }) {
+export function ShareDialog({ client, actor, title, onClose }) {
   const [role, setRole] = useState("participant");
   const [include, setInclude] = useState(false);
   const [link, setLink] = useState("");
@@ -113,7 +113,7 @@ export function ShareDialog({ client, actor, onClose }) {
   }
 
   return (
-    <Sheet title={"Share " + actor.state.title} onClose={onClose}>
+    <Sheet title={"Share " + (title ?? actor.state.title)} onClose={onClose}>
       <div id="invitation">
         <p>One use, valid for 24 hours. Accepted grants last until revoked.</p>
         <div className="setting">
@@ -140,6 +140,9 @@ export function ShareDialog({ client, actor, onClose }) {
           >
             <span aria-hidden="true">{include ? "✓" : ""}</span> Include current attachments
           </Checkbox>
+        )}
+        {(actor.kind === "artifact" || (actor.kind === "session" && include)) && (
+          <p>Anyone with app access can read its prompts and replies.</p>
         )}
         <Action id="generate" className="primary" isDisabled={pending} onPress={() => run(invite)}>
           Create invitation

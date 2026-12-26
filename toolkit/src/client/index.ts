@@ -1,5 +1,6 @@
 import { connect } from "./transport.js";
 import {
+  CueloopError,
   type Run,
   type Approval,
   type Access,
@@ -134,21 +135,43 @@ export async function createCueloop(source: Connection | { invite: string }) {
     list: () => call<Approval[]>("approval.list"),
     decide: (id: string, allow: boolean) => call<boolean>("approval.decide", { id, allow }),
   };
+  let longPolling = true;
   const runs = {
     list: (actorId: string) => call<Run[]>("run.list", { actorId }),
+    activity: (actorId: string) => call<Run[]>("run.list", { actorId, compact: true }),
     get: (actorId: string, id: string) => call<Run>("run.get", { actorId, id }),
     cancel: (actorId: string, id: string) =>
       call<Run>("run.cancel", { actorId, id, operationId: crypto.randomUUID() }),
     async wait(actorId: string, id: string, signal?: AbortSignal) {
-      // Each poll depends on the previous run status.
+      let useWait = longPolling;
+
+      // Older hosts and saturated sockets can still use ordinary status reads.
       /* oxlint-disable no-await-in-loop */
       while (true) {
         signal?.throwIfAborted();
-        const run = await runs.get(actorId, id);
+        let run: Run;
+
+        try {
+          run = useWait
+            ? await call<Run>("run.wait", { actorId, id }, signal)
+            : await runs.get(actorId, id);
+        } catch (error) {
+          if (
+            !useWait ||
+            !(error instanceof CueloopError) ||
+            !["method_not_found", "busy"].includes(error.code)
+          )
+            throw error;
+
+          if (error.code === "method_not_found") longPolling = false;
+
+          useWait = false;
+          continue;
+        }
 
         if (run.status !== "queued" && run.status !== "executing") return run;
 
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        if (!useWait) await new Promise((resolve) => setTimeout(resolve, 100));
       }
       /* oxlint-enable no-await-in-loop */
     },

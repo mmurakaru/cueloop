@@ -6,9 +6,10 @@
 }
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#fbfbfa, #1f1f23);
-  --rail: light-dark(#f3f3f1, #17171a);
-  --line: light-dark(#e6e6ec, #34353d);
+  --surface: light-dark(#fff, #29292c);
+  --paper: light-dark(#fff, #1d1d20);
+  --rail: light-dark(#f6f6f5, #161618);
+  --line: light-dark(#e7e7e5, #353538);
   --ink: light-dark(#1a1a1c, #eae8ee);
   --subtle: light-dark(#4a4a4e, #a9a8b3);
   --accent: light-dark(#5b3ea6, #cba6f7);
@@ -141,12 +142,6 @@ aside,
   flex-direction: column;
   min-width: 0;
 }
-aside {
-  background: var(--rail);
-  padding: 8px 4px;
-  width: 224px;
-  flex: none;
-}
 .pane {
   background: var(--paper);
   border: 1px solid var(--line);
@@ -155,12 +150,8 @@ aside {
   container-type: size;
   overflow: auto;
 }
-.stage:has(.pane:focus-within) .pane:not(:focus-within) {
-  background: color-mix(in srgb, var(--rail) 55%, var(--paper));
-}
 .pane:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
-  box-shadow: inset 0 0 0 1px var(--selected);
+  border-color: color-mix(in srgb, var(--ink) 17%, var(--line));
 }
 .react-aria-Tooltip {
   max-width: min(260px, 90vw);
@@ -170,6 +161,13 @@ aside {
   border-radius: 6px;
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+.stage:has([data-zoom]) [data-panel]:not(:has([data-zoom])),
+.stage:has([data-zoom]) [data-separator] {
+  display: none !important;
+}
+.stage [data-panel]:has([data-zoom]) {
+  flex: 1 1 100% !important;
 }
 .divider {
   width: 7px;
@@ -198,108 +196,14 @@ header button {
   color: var(--subtle);
 }
 
-aside .brand {
-  margin: 0 10px 16px;
-  font-size: 17px;
-}
-aside button {
-  justify-content: flex-start;
-}
-#start,
-#messages button {
-  border: 1px solid var(--line);
-  background: var(--paper);
-  box-shadow: 0 1px 2px #12102608;
-}
-aside .react-aria-SearchField {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0 11px;
-  border-radius: 9px;
-  color: var(--subtle);
-}
-aside .react-aria-SearchField:focus-within {
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-#search {
-  width: 100%;
-  padding: 8px 0;
-  background: transparent;
-  border: none;
-  outline: none;
-}
-#search::placeholder {
-  color: var(--subtle);
-}
-aside h2 {
-  margin: 16px 10px 4px;
-}
-nav {
-  flex: 1;
-  overflow: auto;
-  padding: 2px;
-}
-.react-aria-TreeItem {
-  cursor: pointer;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 34px;
-  padding: 2px 8px;
-  margin: 1px 0;
-}
-.react-aria-TreeItem span,
 h1 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.react-aria-TreeItem button {
-  padding: 6px;
-  margin-left: auto;
-}
-.react-aria-TreeItem[aria-level="2"] {
-  padding-left: 25px;
-  color: var(--subtle);
-  font-size: 13px;
-}
-.progress {
-  margin-left: auto;
-  padding: 1px 6px;
-  border-radius: 6px;
-  font-size: 11px;
-  color: var(--subtle);
-  background: var(--rail);
-  font-variant-numeric: tabular-nums;
-}
-.react-aria-TreeItem[data-hovered] {
-  background: var(--line);
-}
-.react-aria-TreeItem[data-selected] {
-  background: var(--paper);
-  border-color: var(--line);
-  box-shadow: 0 1px 3px #15152412;
-  color: var(--ink);
-  font-weight: 600;
-}
-.react-aria-TreeItem[data-selected] > svg,
-header > svg {
-  color: var(--accent);
-}
-.react-aria-TreeItem > svg,
 header svg {
-  width: 15px;
-  height: 15px;
-}
-
-#settings {
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  padding-top: 16px;
+  width: 16px;
+  height: 16px;
 }
 main {
   flex: 1;
@@ -308,8 +212,8 @@ header {
   display: flex;
   align-items: center;
   gap: 5px;
-  min-height: 40px;
-  padding: 0 7px;
+  min-height: 46px;
+  padding: 0 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
 }
 header h1 {
@@ -380,37 +284,115 @@ header button {
   width: min(720px, 100% - 32px);
   margin: 0 auto;
 }
+#messages:empty {
+  display: none;
+}
+textarea::placeholder {
+  color: var(--subtle);
+  opacity: 1;
+}
+#messages {
+  padding-block: 24px 12px;
+  overflow-anchor: none;
+}
 #messages article {
-  padding: 9px 0;
   overflow-wrap: anywhere;
-}
-#messages article + article {
-  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
-}
-#messages strong {
-  color: var(--accent);
-  font-size: 13px;
+  line-height: 1.6;
+  font-size: 15px;
+  margin-bottom: 24px;
 }
 #messages p {
   white-space: pre-wrap;
-  color: inherit;
-  margin: 5px 0;
+}
+#messages .outgoing {
+  background: var(--rail);
+  padding: 10px 16px;
+  width: fit-content;
+  max-width: 85%;
+  border-radius: 18px 18px 5px 18px;
+  margin-left: auto;
+}
+.incoming strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+  font-size: 14px;
+  letter-spacing: -0.015em;
+}
+.incoming .brand {
   font-size: 15px;
 }
 #messages button {
   max-width: 100%;
-  margin-top: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 14px;
+  box-shadow: 0 2px 4px #14152106;
+}
+#messages button:hover {
+  border-color: var(--subtle);
+}
+.attachment button {
+  width: min(340px, 100%);
+  justify-content: start;
+  text-align: left;
+  gap: 12px;
+  font-weight: 600;
+}
+.attachment button > svg:first-child {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border-radius: 10px;
   color: var(--accent);
+  background: var(--selected);
+}
+.attachment button > svg:last-child {
+  margin-left: auto;
+  color: var(--subtle);
+}
+.attachment small {
+  display: block;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--subtle);
+}
+.jump {
+  position: sticky;
+  bottom: 8px;
+  margin: 0 auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 8px #14152113;
 }
 #composer {
-  padding: 12px;
-  border-radius: 18px;
-  border: 1px solid var(--line);
-  box-shadow: 0 4px 20px #21184c0b;
-  margin: 12px auto 16px;
+  background: var(--surface);
+  padding: 10px;
+  border-radius: 21px;
+  border: 1px solid color-mix(in srgb, var(--ink) 15%, transparent);
+  box-shadow:
+    0 2px 4px #14152106,
+    0 6px 24px #14152107;
+  margin: 12px auto 20px;
 }
 #composer:focus-within {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+#composer footer {
+  gap: 4px;
+}
+#composer .react-aria-Select button {
+  border: 0;
+  font-weight: 600;
+  gap: 5px;
+}
+#draft {
+  field-sizing: content;
+  min-height: 46px;
+  max-height: min(180px, 24vh);
+  display: block;
 }
 textarea {
   font-size: 16px;
@@ -434,7 +416,22 @@ label {
 #send {
   margin-left: auto;
   border-radius: 50%;
-  padding: 10px;
+  padding: 9px;
+  background: var(--ink);
+  color: var(--paper);
+}
+#send:disabled,
+.app-edit .primary:disabled {
+  opacity: 0.3;
+  background: var(--ink);
+  color: var(--paper);
+}
+#attach {
+  padding: 8px;
+}
+#attach svg {
+  width: 19px;
+  height: 19px;
 }
 .board {
   background: var(--paper);
@@ -605,11 +602,6 @@ code {
   border-radius: 10px;
   z-index: 5;
 }
-@media (max-width: 1000px) {
-  aside {
-    width: 198px;
-  }
-}
 .cards article > button {
   min-width: 32px;
 }
@@ -716,6 +708,7 @@ header small {
 }
 .activity {
   width: min(720px, 100% - 24px);
+  padding: 0;
   margin: 0 auto;
 }
 .evolution > div:first-child {
@@ -800,6 +793,22 @@ header small {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+.activity > .working {
+  display: inline-flex;
+  color: var(--subtle);
+}
+.activity > button {
+  float: right;
+  color: var(--subtle);
+}
+.activity .live-answer {
+  clear: both;
+  font:
+    15px/1.6 "Hanken Grotesk Variable",
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+}
 .working {
   display: inline-flex;
   align-items: center;
@@ -847,22 +856,6 @@ header small {
 }
 .pane .activity:empty {
   display: none;
-}
-.recipient {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--accent);
-  font-size: 13px;
-}
-.recipient span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.recipient button {
-  flex: none;
-  padding: 3px 6px;
 }
 @container (max-height:380px) {
   #empty {
@@ -922,28 +915,110 @@ header small {
 .app-edit {
   display: flex;
   align-items: center;
-  padding: 6px 12px;
   gap: 6px;
+}
+.versions {
+  padding: 3px 10px;
   font-size: 13px;
+  color: var(--subtle);
   border-bottom: 1px solid var(--line);
+}
+.versions button {
+  padding: 5px 8px;
+  white-space: nowrap;
 }
 .versions > :last-child {
   margin-left: auto;
 }
-.app-edit {
+.app-chat {
   border-top: 1px solid var(--line);
-  padding: 10px 14px;
+  padding: 12px 14px;
+  flex: none;
+}
+.app-chat .activity {
+  width: 100%;
+  padding: 0 6px 6px;
+}
+.app-edit {
+  border-radius: 18px;
+  background: var(--surface, var(--paper));
+  box-shadow: 0 2px 8px #11111a08;
+  padding: 6px;
+  border: 1px solid var(--line);
+  align-items: flex-end;
+}
+.app-edit:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+.app-edit button {
+  flex: none;
+  border-radius: 50%;
+  padding: 8px;
+}
+.app-edit [aria-expanded="false"] {
+  color: var(--subtle);
+}
+.app-edit [aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--selected);
 }
 .app-edit .react-aria-TextField {
-  flex: 1;
   min-width: 0;
+  flex: 1;
 }
-.app-edit input {
-  width: 100%;
-  padding: 9px;
-  background: var(--rail);
+.app-edit textarea {
+  display: block;
+  field-sizing: content;
+  padding: 6px 0;
+  min-height: 33px;
+  max-height: min(108px, 25cqh);
+  line-height: 21px;
   font-size: 15px;
+}
+.app-history {
+  overflow: auto;
+  max-height: min(228px, 27cqh);
+  overscroll-behavior: contain;
+  margin-bottom: 10px;
+  padding: 0 5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.app-history article + article {
+  margin-top: 16px;
+}
+.app-history article p {
+  margin-left: auto;
+  width: fit-content;
+  max-width: 90%;
+  color: var(--ink);
+  background: var(--rail);
+  border-radius: 15px;
+  padding: 6px 12px;
+}
+.app-history article div:not(:empty) {
+  margin-top: 8px;
 }
 .board iframe {
   min-height: 0;
+}
+@container (max-width: 360px) {
+  .app-chat {
+    padding: 8px;
+  }
+  .versions {
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  .versions button {
+    padding-inline: 5px;
+  }
+}
+@container (max-height: 380px) {
+  .app-chat {
+    padding-block: 5px;
+  }
+  .app-history {
+    max-height: 24cqh;
+  }
 }

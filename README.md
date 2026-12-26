@@ -26,7 +26,7 @@ From the repository root or `toolkit/`, use Node.js 24.12+ with npm on macOS or 
 npm run dev
 ```
 
-The first launch installs dependencies, builds the workspace and opens a private browser link. Choose **Continue with ChatGPT**, **Continue with Grok** or **Skip for now**. Chat and boards work without a provider. When you sign in, Cueloop selects the provider’s default model when available, otherwise the first model listed. Open **Settings → Connect provider** to sign in later or renew access. Try **Ask agent** in chat or **Ask agent for priorities** on a board.
+The first launch installs dependencies, builds the workspace and opens a private browser link. Choose **Continue with ChatGPT**, **Continue with Grok** or **Skip for now**. Chat and boards work without a provider. When you sign in, Cueloop selects the provider’s default model when available, otherwise the first model listed. Open **Settings → Connect provider** to sign in later or renew access. Send a prompt directly in chat or choose **Ask agent for priorities** on a board.
 
 The dev server listens on 127.0.0.1:4173. Keep the single-use startup link private. Development data and provider credentials persist separately under `~/.cueloop/dev`. Kundi tools run with your local permissions. Only grant prompt access to people you trust. Stop with Ctrl+C and rerun after source changes. The legacy Thread command is available from the root with `bun run dev:thread`.
 

@@ -56,5 +56,6 @@ export type Run = {
   prompt: string;
   status: "queued" | "executing" | "completed" | "failed" | "cancelled" | "recovery-required";
   output?: string;
+  generatingApp?: boolean;
 };
 export type Approval = { id: string; runId: string; command: string; directory: string };

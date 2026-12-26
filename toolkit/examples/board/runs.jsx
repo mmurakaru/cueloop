@@ -35,7 +35,7 @@ function Preview({ output, board, publish }) {
   );
 }
 
-export function Activity({ connected, actor, client, owner, refresh }) {
+export function Activity({ connected, actor, client, owner, refresh, children }) {
   const [data, setData] = useState({ runs: [], approvals: [], grants: [] });
   const [revision, update] = useState(0);
   const { pending: busy, run, error } = usePending();
@@ -55,16 +55,17 @@ export function Activity({ connected, actor, client, owner, refresh }) {
 
       try {
         const [runs, approvals, grants] = await Promise.all([
-          client.runs.list(id),
+          board ? client.runs.list(id) : client.runs.activity(id),
           owner ? client.approvals.list() : [],
           owner && board ? client.permissions.list(id) : [],
         ]);
 
         if (closed) return;
 
-        if (runs.some(active)) delay = 500;
+        if (runs.some(active)) delay = board ? 500 : 220;
 
         setData({
+          id,
           requestKey,
           runs,
           grants,
@@ -91,7 +92,84 @@ export function Activity({ connected, actor, client, owner, refresh }) {
     });
   }
   const pending = busy || data.requestKey !== requestKey;
-  const request = data.runs.find(active) ?? data.runs[0];
+  const runs = data.id === id ? data.runs : [];
+  const request = runs.find(active) ?? runs[0];
+  const working = active(request);
+
+  return (
+    <>
+      {children?.({ runs })}
+      <div className={board ? "evolution" : "activity"} role="group" aria-label="Agent activity">
+        {board && (
+          <BoardActions
+            {...{
+              owner,
+              connected,
+              release,
+              actor,
+              pending,
+              perform,
+              target,
+              working,
+              client,
+              id,
+              data,
+            }}
+          />
+        )}
+        {data.unavailable && <p role="status">Reconnecting to agent activity…</p>}
+        {request && (board || request.status !== "completed") && (
+          <RunStatus
+            {...{
+              request,
+              working,
+              owner,
+              pending,
+              perform,
+              client,
+              id,
+              board,
+              release,
+              actor,
+              target,
+            }}
+          />
+        )}
+        {data.id === id &&
+          data.approvals.map((item) => (
+            <div key={item.id}>
+              <strong role="alert">Shell request</strong>
+              <pre>{item.directory + "\n" + item.command}</pre>
+              {[false, true].map((allow) => (
+                <Action
+                  key={String(allow)}
+                  isDisabled={pending}
+                  onPress={() => perform(() => client.approvals.decide(item.id, allow))}
+                >
+                  {allow ? "Allow once" : "Deny"}
+                </Action>
+              ))}
+            </div>
+          ))}
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </>
+  );
+}
+
+function BoardActions({
+  owner,
+  connected,
+  release,
+  actor,
+  pending,
+  perform,
+  target,
+  working,
+  client,
+  id,
+  data,
+}) {
   const action = "publish." + actor.revision;
   const grant = data.grants.some(
     (item) =>
@@ -100,37 +178,35 @@ export function Activity({ connected, actor, client, owner, refresh }) {
       item.actions.includes(action),
   );
   const access = { actorId: id, principal: runtime };
-  const working = active(request);
 
   return (
-    <div className={board ? "evolution" : "activity"} role="group" aria-label="Agent activity">
-      {board && (
-        <div>
-          <strong>
-            {release ? "Priorities · v" + release.version : "Status · revision " + actor.revision}
-          </strong>
-          {owner &&
-            (connected || release) &&
-            (release ? (
-              <Action
-                isDisabled={pending}
-                onPress={() => perform(() => target.call("rollback", { version: release.version }))}
-              >
-                Roll back
-              </Action>
-            ) : (
-              <Action
-                isDisabled={pending || working}
-                onPress={() =>
-                  perform(() => target.submit("Group cards by priority and add a priority action"))
-                }
-              >
-                Ask agent for priorities
-              </Action>
-            ))}
-        </div>
-      )}
-      {board && connected && owner && !release && (
+    <>
+      {" "}
+      <div>
+        <strong>
+          {release ? "Priorities · v" + release.version : "Status · revision " + actor.revision}
+        </strong>
+        {owner &&
+          (connected || release) &&
+          (release ? (
+            <Action
+              isDisabled={pending}
+              onPress={() => perform(() => target.call("rollback", { version: release.version }))}
+            >
+              Roll back
+            </Action>
+          ) : (
+            <Action
+              isDisabled={pending || working}
+              onPress={() =>
+                perform(() => target.submit("Group cards by priority and add a priority action"))
+              }
+            >
+              Ask agent for priorities
+            </Action>
+          ))}
+      </div>
+      {connected && owner && !release && (
         <Action
           isDisabled={pending}
           onPress={() =>
@@ -144,41 +220,7 @@ export function Activity({ connected, actor, client, owner, refresh }) {
           {grant ? "Revoke publication" : "Allow auto-publish for revision " + actor.revision}
         </Action>
       )}
-      {data.unavailable && <p role="status">Reconnecting to agent activity…</p>}
-      {request && (
-        <RunStatus
-          {...{
-            request,
-            working,
-            owner,
-            pending,
-            perform,
-            client,
-            id,
-            board,
-            release,
-            actor,
-            target,
-          }}
-        />
-      )}
-      {data.approvals.map((item) => (
-        <div key={item.id}>
-          <strong role="alert">Shell request</strong>
-          <pre>{item.directory + "\n" + item.command}</pre>
-          {[false, true].map((allow) => (
-            <Action
-              key={String(allow)}
-              isDisabled={pending}
-              onPress={() => perform(() => client.approvals.decide(item.id, allow))}
-            >
-              {allow ? "Allow once" : "Deny"}
-            </Action>
-          ))}
-        </div>
-      ))}
-      {error && <p role="alert">{error}</p>}
-    </div>
+    </>
   );
 }
 
@@ -195,17 +237,24 @@ function RunStatus({
   actor,
   target,
 }) {
+  const label =
+    request.status === "queued"
+      ? "Queued"
+      : request.generatingApp
+        ? "Building app…"
+        : actor.kind === "artifact"
+          ? "Updating app…"
+          : "Working…";
+
   return (
     <>
-      {working ? (
-        <Working label={"Agent · " + (request.status === "queued" ? "Queued" : "Working")} />
-      ) : (
-        <span role="status">Agent · {request.status}</span>
+      {working ? <Working label={label} /> : <span role="status">Agent · {request.status}</span>}
+      {board && (
+        <span>
+          {" "}
+          · {request.requester.id === "owner" ? "Owner" : request.requester.id.slice(0, 8)}
+        </span>
       )}
-      <span>
-        {" "}
-        · {request.requester.id === "owner" ? "Owner" : request.requester.id.slice(0, 8)}
-      </span>
       {working && owner && (
         <Action
           isDisabled={pending}
@@ -214,7 +263,9 @@ function RunStatus({
           Cancel
         </Action>
       )}
-      {request.output && request.status !== "completed" && <pre>{request.output}</pre>}
+      {request.output && actor.kind !== "artifact" && request.status !== "completed" && (
+        <pre className="live-answer">{request.output}</pre>
+      )}
       {board && !release && request.status === "completed" && request.output && (
         <Preview
           output={request.output}

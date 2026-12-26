@@ -1,15 +1,16 @@
-import { Working } from "./panes";
 import { useRef } from "react";
 import { TextField, TextArea, Form } from "react-aria-components";
-import { Action, usePending } from "./controls";
+import { Action, Choice, usePending } from "./controls";
 
 interface ComposerProps {
   value: string;
   onChange: (value: string) => void;
   onSend: (value: string) => Promise<void>;
   onAttach?: () => void;
-  promptLabel?: string;
-  recipient?: string;
+  onConnect?: () => void;
+  agentAvailable?: boolean;
+  mode?: string;
+  setMode?: (mode: string) => void;
 }
 
 export function Composer({
@@ -17,14 +18,17 @@ export function Composer({
   onChange,
   onSend,
   onAttach,
-  promptLabel,
-  recipient,
+  onConnect,
+  agentAvailable,
+  mode,
+  setMode,
 }: ComposerProps) {
   const input = useRef<HTMLTextAreaElement>(null);
   const { pending, run, error } = usePending();
   const text = value.trim();
-  const canSend = !pending && !!text && text !== "/agent" && (!recipient || !!promptLabel);
-  const withoutAgent = value.trimStart().replace(/^(\/agent +)+/, "");
+  const agent = mode === "agent";
+  const unavailable = (agent || text.startsWith("/agent ")) && !agentAvailable;
+  const canSend = !pending && !!text && text !== "/agent" && !unavailable;
 
   return (
     <Form
@@ -40,18 +44,12 @@ export function Composer({
           });
       }}
     >
-      {recipient && (
-        <div className="recipient" role="status">
-          <span>Agent · {recipient}</span>
-          <Action onPress={() => onChange(withoutAgent)}>Remove agent</Action>
-        </div>
-      )}
       <TextField aria-label="Message" value={value} onChange={onChange} isReadOnly={pending}>
         <TextArea
           ref={input}
           id="draft"
-          rows={2}
-          placeholder={recipient ? "Ask the agent…" : "Message the team…"}
+          rows={1}
+          placeholder={agent ? "Ask anything or describe an app…" : "Message the team…"}
           maxLength={64000}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -61,25 +59,30 @@ export function Composer({
           }}
         />
       </TextField>
-      {pending && <Working label="Sending" />}
+      {unavailable && (
+        <p role="status">
+          Agent unavailable.{" "}
+          {text.startsWith("/agent ")
+            ? "Remove /agent to continue."
+            : "Switch to Team to send a message."}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       <footer>
-        {onAttach && (
-          <Action id="attach" icon="board" onPress={onAttach}>
-            New board
-          </Action>
-        )}
-        {promptLabel && !recipient && (
-          <Action
-            id="askAgent"
-            onPress={() => {
-              if (!value.startsWith("/agent ")) onChange("/agent " + value);
-
+        {onAttach && <Action id="attach" icon="plus" aria-label="New board" onPress={onAttach} />}
+        {(agentAvailable || agent) && setMode && mode ? (
+          <Choice
+            label="Send to"
+            value={mode}
+            options={{ agent: "Agent", team: "Team" }}
+            disabled={pending}
+            onChange={(next) => {
+              setMode(next);
               input.current?.focus();
             }}
-          >
-            {promptLabel}
-          </Action>
+          />
+        ) : (
+          onConnect && <Action onPress={onConnect}>Connect provider</Action>
         )}
         <Action
           type="submit"

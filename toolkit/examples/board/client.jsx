@@ -2,7 +2,7 @@ import { Artifact } from "./application.jsx";
 import { applicationSource, applicationTitle } from "./application.js";
 import { development, ProviderDialog, setupRequest, useProviderMode } from "./provider.jsx";
 import * as v from "valibot";
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useMemo, useLayoutEffect, useEffect, useState, useCallback, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Form } from "react-aria-components";
 import {
@@ -59,55 +59,136 @@ function authorLabel(author, principal, members) {
   return author.id === "owner" ? "Owner" : "Member " + members.get(author.id);
 }
 
-function Transcript({ session, principal, actors, open, onPreview }) {
-  const log = useRef(null);
-  const messages = session.state.messages;
-  const members = new Map();
+function sessionTitle(session) {
+  const { title, messages } = session.state;
 
-  for (const { author } of messages) {
-    if (author.type === "human" && author.id !== "owner" && !members.has(author.id))
-      members.set(author.id, members.size + 1);
-  }
-
-  useEffect(() => {
-    if (messages.length) log.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
-  }, [messages.length]);
+  if (title !== "New chat") return title;
 
   return (
-    <div id="messages" role="log" aria-label="Messages" ref={log}>
-      {messages.map((message) => {
-        const author = message.author;
-        const attachment = actors.get(message.attachmentId);
-        const html = author.type === "agent" && /<(?:!doctype html|html)\b/i.test(message.body);
-
-        return (
-          <article key={message.id}>
-            <strong title={author.id}>{authorLabel(author, principal, members)}</strong>
-            {html ? (
-              <details>
-                <summary>HTML source</summary>
-                <p>{message.body}</p>
-              </details>
-            ) : (
-              <p>{message.body}</p>
-            )}
-            {onPreview && html && (
-              <Action icon="board" onPress={() => onPreview(message)}>
-                Open app
-              </Action>
-            )}
-            {attachment && (
-              <Action icon="board" onPress={() => open(attachment.id)}>
-                {attachment.state.title}
-              </Action>
-            )}
-          </article>
-        );
-      })}
-    </div>
+    messages
+      .find((message) => !message.attachmentId)
+      ?.body.trim()
+      .split("\n")[0]
+      .slice(0, 70) || title
   );
 }
 
+function Transcript({ session, principal, actors, open, onPreview }) {
+  const log = useRef(null);
+  const pinned = useRef(true);
+  const [behind, setBehind] = useState(false);
+  const messages = session.state.messages;
+  const entries = useMemo(() => {
+    const members = new Map();
+
+    return messages.flatMap((message) => {
+      const { author, attachmentId } = message;
+
+      if (author.type === "human" && author.id !== "owner" && !members.has(author.id))
+        members.set(author.id, members.size + 1);
+
+      const mine = author.type === principal.type && author.id === principal.id;
+      const html = author.type === "agent" && applicationSource(message.body);
+
+      if (html && actors.has("preview-" + message.id)) return [];
+
+      const attachment = actors.get(attachmentId);
+
+      return [{ message, mine, html, attachment, label: authorLabel(author, principal, members) }];
+    });
+  }, [messages, principal, actors]);
+
+  const latest = useCallback(() => {
+    const chat = log.current.parentElement;
+
+    chat.scrollTop = chat.scrollHeight;
+    pinned.current = true;
+    setBehind(false);
+  }, []);
+
+  useLayoutEffect(() => {
+    const chat = log.current.parentElement;
+
+    function observe() {
+      pinned.current = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 48;
+
+      if (pinned.current) setBehind(false);
+    }
+    chat.addEventListener("scroll", observe);
+    const resize = new ResizeObserver(() => {
+      if (pinned.current) latest();
+    });
+
+    resize.observe(chat);
+    resize.observe(log.current);
+
+    return () => {
+      resize.disconnect();
+      chat.removeEventListener("scroll", observe);
+    };
+  }, [latest]);
+  const lastId = messages.at(-1)?.id;
+  const ownMessage = entries.at(-1)?.mine;
+
+  useLayoutEffect(() => {
+    if (!lastId || pinned.current || ownMessage) latest();
+    else setBehind(true);
+  }, [lastId, ownMessage, latest]);
+
+  return (
+    <>
+      <div id="messages" role="log" aria-label="Messages" ref={log}>
+        {entries.map(({ message, mine, html, attachment, label }) => {
+          if (attachment)
+            return (
+              <article key={message.id} className="attachment">
+                <Action
+                  icon={attachment.kind === "artifact" ? "app" : "board"}
+                  onPress={() => open(attachment.id)}
+                >
+                  <span>
+                    {attachment.state.title}
+                    <small>{attachment.kind === "artifact" ? "Interactive app" : "Board"}</small>
+                  </span>
+                  <Icon name="expand" />
+                </Action>
+              </article>
+            );
+
+          return (
+            <article key={message.id} className={mine ? "outgoing" : "incoming"} aria-label={label}>
+              {!mine && (
+                <strong>
+                  {message.author.type === "agent" && <span aria-hidden="true" className="brand" />}
+                  {label}
+                </strong>
+              )}
+              {html ? (
+                onPreview ? (
+                  <Action icon="app" onPress={() => onPreview(message)}>
+                    Open {applicationTitle(html)}
+                  </Action>
+                ) : (
+                  <details>
+                    <summary>HTML source</summary>
+                    <p>{message.body}</p>
+                  </details>
+                )
+              ) : (
+                <p>{message.body}</p>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      {behind && (
+        <Action className="jump" onPress={latest}>
+          New messages ↓
+        </Action>
+      )}
+    </>
+  );
+}
 function BoardInput({ actorId, draft, onSubmit, prompt = false }) {
   const { run, error, pending } = usePending();
 
@@ -161,19 +242,6 @@ function usePaneFocus() {
   };
 }
 
-function composerDraft({ board, session, draft, actors }, focused) {
-  const sessionId = session?.id;
-  const target = board?.kind === "board" && focused !== sessionId ? board : session;
-  const message = draft(sessionId, target?.id);
-  const recipient = message.recipient ? actors.get(message.recipient) : target;
-
-  return { target, message, recipient };
-}
-
-function promptTitle(actor) {
-  return actor?.kind === "board" ? "Ask about board" : "Ask agent";
-}
-
 function WorkspaceSettings({ connected, dialog, owner, setDialog, close }) {
   return (
     <>
@@ -190,6 +258,12 @@ function WorkspaceSettings({ connected, dialog, owner, setDialog, close }) {
   );
 }
 
+function visiblePane(narrow, sessionId, bottom, right, maximized) {
+  return !narrow && (bottom || right) && [sessionId, bottom?.id, right?.id].includes(maximized)
+    ? maximized
+    : undefined;
+}
+
 function Workspace({ client, disconnect, report, drafts }) {
   const connected = useProviderMode();
   const model = useWorkspace(client, disconnect, report, drafts);
@@ -197,7 +271,11 @@ function Workspace({ client, disconnect, report, drafts }) {
   const [dialog, setDialog] = useState(() =>
     owner && development && !connected && !sessionStorage.setupSkipped ? "provider" : null,
   );
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.sidebar === "hidden");
+
+  useEffect(() => {
+    localStorage.sidebar = collapsed ? "hidden" : "visible";
+  }, [collapsed]);
   const [slots, setSlots] = useState(() => {
     try {
       return parseLayouts(sessionStorage.panes ?? "{}");
@@ -213,11 +291,11 @@ function Workspace({ client, disconnect, report, drafts }) {
   const [refresh, update] = useState(0);
   const [narrow, setNarrow] = useState(matchMedia("(max-width:760px)").matches);
   const sessionId = session?.id;
-  const items = treeItems(sessions, actors, boards);
+  const items = useMemo(() => treeItems(sessions, actors, boards), [actors, sessions, boards]);
   const { track } = model;
   const choices = items.find((item) => item.id === sessionId)?.boards ?? [];
   const { bottom, right } = usePanes({ actors, board, slots, sessionId, ready, track });
-  const focused = actors.has(maximized) ? maximized : undefined;
+  const focused = visiblePane(narrow, sessionId, bottom, right, maximized);
   const close = () => setDialog(null);
   const focusPane = usePaneFocus();
 
@@ -232,6 +310,33 @@ function Workspace({ client, disconnect, report, drafts }) {
 
     return () => media.removeEventListener("change", change);
   }, []);
+  useEffect(() => {
+    function search(event) {
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        event.key.toLowerCase() !== "k" ||
+        event.shiftKey ||
+        event.altKey ||
+        dialog
+      )
+        return;
+
+      event.preventDefault();
+
+      if (narrow) setDialog("drawer");
+      else setCollapsed(false);
+
+      requestAnimationFrame(() => {
+        const input = document.getElementById("search");
+
+        input?.focus();
+        input?.select();
+      });
+    }
+    window.addEventListener("keydown", search);
+
+    return () => window.removeEventListener("keydown", search);
+  }, [narrow, dialog]);
   function place(id, position) {
     const next = { right: right?.id, below: bottom?.id };
 
@@ -296,7 +401,8 @@ function Workspace({ client, disconnect, report, drafts }) {
 
     update((value) => value + 1);
   }
-  const { target, message, recipient } = composerDraft(model, focused);
+  const agentAvailable = connected && allowed(session, "prompt");
+  const message = draft(sessionId, agentAvailable ? "agent" : "team");
 
   const visibleSession = useRef(sessionId);
 
@@ -313,11 +419,20 @@ function Workspace({ client, disconnect, report, drafts }) {
 
       if (!content) throw new Error("Ask for a complete HTML document.");
 
-      const item = await client.actors.create("artifact", {
+      const options = {
         sessionId,
         operationId: "preview-" + sourceMessage.id,
+
         initial: { title: applicationTitle(content), mediaType: "text/html", content },
-      });
+      };
+      const item = await client.actors
+        .create("artifact", { ...options, id: options.operationId })
+        .catch((error) => {
+          if (error.code !== "operation_conflict") throw error;
+
+          // Existing previews were created with server-assigned identifiers.
+          return client.actors.create("artifact", options);
+        });
 
       if (visibleSession.current !== sessionId) return;
 
@@ -329,7 +444,8 @@ function Workspace({ client, disconnect, report, drafts }) {
   }
   async function send(text) {
     if (text.startsWith("/board ")) await create(text.slice(7).trim(), "board");
-    else if (text.startsWith("/agent ")) await prompt(recipient, text.slice(7).trim());
+    else if (text.startsWith("/agent ")) await prompt(session, text.slice(7).trim());
+    else if (message.mode === "agent") await prompt(session, text);
     else await client.sessions.get(sessionId).send(text);
 
     draft(sessionId).onChange("");
@@ -338,11 +454,19 @@ function Workspace({ client, disconnect, report, drafts }) {
     if (narrow) setDialog("drawer");
     else setCollapsed((value) => !value);
   }
+  async function newChat() {
+    close();
+    await create("New chat", "session");
+    requestAnimationFrame(() => document.getElementById("draft")?.focus());
+  }
   const sidebar = (
     <aside>
-      <strong className="brand">cueloop</strong>
+      <div className="rail-head">
+        <strong className="brand">cueloop</strong>
+        {!narrow && <Action icon="menu" aria-label="Toggle sessions" onPress={menu} />}
+      </div>
       {owner && (
-        <Action id="create" icon="new" onPress={() => setDialog("session")}>
+        <Action id="create" icon="new" onPress={() => void newChat().catch(report)}>
           New chat
         </Action>
       )}
@@ -359,10 +483,14 @@ function Workspace({ client, disconnect, report, drafts }) {
     if (candidate) void open(candidate.id, position);
     else setDialog(position);
   }
+  function isOnlyPane(id) {
+    return !session || focused === id;
+  }
   function header(actor) {
     const chat = actor.kind === "session";
     const count = access.get(actor.id)?.count;
-    const showMenu = chat || !session || focused || narrow;
+    const showMenu = narrow || (collapsed && (chat || isOnlyPane(actor.id)));
+    const title = chat ? sessionTitle(actor) : actor.state.title;
     const multiple = session && (right || bottom);
 
     function splitAction(position, item) {
@@ -383,11 +511,11 @@ function Workspace({ client, disconnect, report, drafts }) {
         {!chat && session && narrow && (
           <Action icon="back" aria-label="Back to chat" onPress={() => open(sessionId)} />
         )}
-        {!chat && <Icon name="board" />}
-        <h1 id={"pane-" + actor.id} title={actor.state.title} tabIndex={-1}>
-          {actor.state.title}
+        {!chat && <Icon name={actor.kind === "artifact" ? "app" : "board"} />}
+        <h1 id={"pane-" + actor.id} title={title} tabIndex={-1}>
+          {title}
         </h1>
-        {count !== undefined && <small>{count} online</small>}
+        {count > 1 && <small>{count} online</small>}
         {owner && (
           <Action
             icon="share"
@@ -421,18 +549,18 @@ function Workspace({ client, disconnect, report, drafts }) {
       </header>
     );
   }
-  function showPrompt(item) {
-    if (!connected || !allowed(item, "prompt")) return false;
-
-    return narrow || focused === item.id || !allowed(session, "edit") || target !== item;
-  }
   function pane(item) {
     const handle = client.actors.get(item.id);
     const editable = allowed(item, "edit");
     const change = (name, input) => handle.call(name, input).catch(report);
 
     return (
-      <section className="pane board" key={item.id} aria-label={item.state.title}>
+      <section
+        className="pane board"
+        data-zoom={(narrow ? board?.id === item.id : focused === item.id) || undefined}
+        key={item.id}
+        aria-label={item.state.title}
+      >
         {header(item)}
         {item.kind === "artifact" ? (
           <Artifact
@@ -451,7 +579,7 @@ function Workspace({ client, disconnect, report, drafts }) {
               owner={owner}
               refresh={refresh}
             />
-            {showPrompt(item) && (
+            {connected && allowed(item, "prompt") && (
               <BoardInput
                 actorId={item.id}
                 prompt
@@ -482,13 +610,18 @@ function Workspace({ client, disconnect, report, drafts }) {
     const empty = !session.state.messages.length;
 
     return (
-      <section aria-label="Conversation" key={sessionId} className={empty ? "pane empty" : "pane"}>
+      <section
+        data-zoom={(narrow ? !board : focused === sessionId) || undefined}
+        aria-label="Conversation"
+        key={sessionId}
+        className={empty ? "pane empty" : "pane"}
+      >
         {header(session)}
         <section id="chat" aria-label="Chat">
           {empty && (
             <div id="empty">
               <strong className="brand" />
-              <h1>What are we working on?</h1>
+              <h1>{agentAvailable ? "What shall we build?" : "Start a conversation"}</h1>
             </div>
           )}
           <Transcript
@@ -510,12 +643,12 @@ function Workspace({ client, disconnect, report, drafts }) {
           <Composer
             value={message.value}
             onChange={message.onChange}
-            recipient={message.recipient && (recipient?.state.title ?? "Unavailable")}
+            mode={message.mode}
+            setMode={message.setMode}
+            agentAvailable={agentAvailable}
+            onConnect={owner && development && !connected ? () => setDialog("provider") : undefined}
             onSend={send}
             onAttach={owner ? () => setDialog("board") : undefined}
-            promptLabel={
-              connected && allowed(recipient, "prompt") ? promptTitle(recipient) : undefined
-            }
           />
         )}
       </section>
@@ -535,13 +668,7 @@ function Workspace({ client, disconnect, report, drafts }) {
         </section>
       );
 
-    if (narrow && board) return pane(board);
-
     const chat = conversation();
-
-    if (narrow || focused === sessionId) return chat;
-
-    if (focused && [right?.id, bottom?.id].includes(focused)) return pane(actors.get(focused));
 
     const top = right ? <Split direction="horizontal" first={chat} second={pane(right)} /> : chat;
 
@@ -561,16 +688,17 @@ function Workspace({ client, disconnect, report, drafts }) {
       )}
       <WorkspaceSettings {...{ connected, dialog, owner, setDialog, close }} />
       {dialog?.share && actors.has(dialog.share) && (
-        <ShareDialog actor={actors.get(dialog.share)} client={client} onClose={close} />
+        <ShareDialog
+          title={dialog.share === sessionId ? sessionTitle(session) : undefined}
+          actor={actors.get(dialog.share)}
+          client={client}
+          onClose={close}
+        />
       )}
-      {["session", "board", "below", "right"].includes(dialog) && (
+      {["board", "below", "right"].includes(dialog) && (
         <NameDialog
-          title={dialog === "session" ? "New chat" : "New board"}
-          onCreate={(title) =>
-            dialog === "session"
-              ? create(title, "session")
-              : create(title, "board", dialog === "below" ? "below" : "right")
-          }
+          title="New board"
+          onCreate={(title) => create(title, "board", dialog === "below" ? "below" : "right")}
           onClose={close}
         />
       )}
@@ -686,7 +814,7 @@ function attachmentItem(actor) {
 function treeItems(sessions, actors, boards) {
   const items = sessions.map((item) => ({
     id: item.id,
-    title: item.state.title,
+    title: sessionTitle(item),
     boards: item.state.messages
       .map((message) => actors.get(message.attachmentId))
       .filter(Boolean)

@@ -20,12 +20,41 @@ export const Sessions: Story = {
   play: async ({ canvas, userEvent }) => {
     const search = canvas.getByRole("searchbox");
 
+    await userEvent.type(search, "absent");
+    await expect(canvas.getByText("No matches")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect(search).toHaveValue("");
     await userEvent.type(search, "checklist");
+    await expect(canvas.queryByText("Landing page")).toBeNull();
     await expect(canvas.queryByText("Weekly planning")).toBeNull();
     await userEvent.click(canvas.getByText("Launch checklist"));
     await expect(canvas.getByRole("row", { name: "Launch checklist" })).toHaveAttribute(
-      "aria-selected",
-      "true",
+      "aria-current",
+      "page",
+    );
+    await expect(search).toHaveValue("");
+    await expect(canvas.getByText("Landing page")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: /Items in Spring launch/ }));
+    await expect(canvas.queryByText("Landing page")).toBeNull();
+    await userEvent.type(search, "LANDING");
+    await userEvent.keyboard("{Enter}");
+    await expect(canvas.getByRole("row", { name: "Landing page" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(search).toHaveValue("");
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(canvas.getByRole("row", { name: "Spring launch" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(canvas.getByRole("row", { name: "Launch checklist" })).toHaveFocus();
+    await expect(canvas.getByRole("row", { name: "Landing page" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await userEvent.keyboard("{Enter}");
+    await expect(canvas.getByRole("row", { name: "Launch checklist" })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
   },
   render: function Sessions() {
@@ -40,7 +69,10 @@ export const Sessions: Story = {
             {
               id: "launch",
               title: "Spring launch",
-              boards: [{ id: "checklist", title: "Launch checklist" }],
+              boards: [
+                { id: "checklist", title: "Launch checklist", progress: { done: 0, total: 0 } },
+                { id: "preview", title: "Landing page" },
+              ],
             },
             { id: "planning", title: "Weekly planning", boards: [] },
           ]}

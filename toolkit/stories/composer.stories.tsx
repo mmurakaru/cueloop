@@ -6,7 +6,15 @@ import { Composer } from "../examples/board/ui";
 const meta = {
   component: Composer,
   title: "Chat/Composer",
-  args: { value: "", onChange: fn(), onAttach: fn(), onSend: fn(), promptLabel: "Ask agent" },
+  args: {
+    value: "",
+    onChange: fn(),
+    onAttach: fn(),
+    onSend: fn(),
+    mode: "agent",
+    agentAvailable: true,
+    setMode: fn(),
+  },
   render: function Interactive(args) {
     const [value, setValue] = useState(args.value);
 
@@ -37,13 +45,13 @@ export const Message: Story = {
   },
 };
 export const BoardPrompt: Story = {
-  args: { promptLabel: "Ask about board", value: "Group cards by priority" },
+  args: { mode: "team", value: "Group cards by priority" },
 };
-export const Member: Story = { args: { onAttach: undefined, promptLabel: undefined } };
+export const Member: Story = { args: { onAttach: undefined, agentAvailable: false, mode: "team" } };
 export const UnavailableRecipient: Story = {
-  args: { recipient: "Launch", promptLabel: undefined, value: "/agent Group cards" },
+  args: { agentAvailable: false, mode: "agent", value: "Group cards" },
   play: async ({ canvas, userEvent, args }) => {
-    await expect(canvas.getByRole("status")).toHaveTextContent("Agent · Launch");
+    await expect(canvas.getByRole("status")).toHaveTextContent("Agent unavailable");
     await expect(canvas.getByRole("button", { name: "Send message" })).toBeDisabled();
     await userEvent.click(canvas.getByRole("textbox"));
     await userEvent.keyboard("{Enter}");

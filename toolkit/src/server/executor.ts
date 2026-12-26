@@ -5,6 +5,8 @@ import type { Principal, Snapshot, Fields } from "../protocol.js";
 import type { Store } from "./store.js";
 
 export interface Execution {
+  readonly isolated?: boolean;
+  readonly recentPrompts?: string[];
   readonly inspectApps?: () => Promise<Fields[]>;
   readonly snapshot: Snapshot;
   readonly progress: (message: string) => void;
@@ -37,11 +39,13 @@ function createKundiExecutor(store: Store, directory: string, model?: string): E
     const { createAgent } = await import("@90percent/kundi/agent");
 
     input.signal.throwIfAborted();
-    const stored = database
-      .query<{ session: string; provider: "openai" | "xai" }, [string]>(
-        "SELECT session,provider FROM kundi_sessions WHERE actor=?",
-      )
-      .get(input.actorId);
+    const stored = input.isolated
+      ? undefined
+      : database
+          .query<{ session: string; provider: "openai" | "xai" }, [string]>(
+            "SELECT session,provider FROM kundi_sessions WHERE actor=?",
+          )
+          .get(input.actorId);
     const previous = v.parse(
       v.optional(
         v.strictObject({
@@ -61,11 +65,13 @@ function createKundiExecutor(store: Store, directory: string, model?: string): E
     });
 
     input.signal.throwIfAborted();
-    database.run("INSERT OR REPLACE INTO kundi_sessions VALUES(?,?,?)", [
-      input.actorId,
-      agent.sessionId,
-      agent.provider,
-    ]);
+
+    if (!input.isolated)
+      database.run("INSERT OR REPLACE INTO kundi_sessions VALUES(?,?,?)", [
+        input.actorId,
+        agent.sessionId,
+        agent.provider,
+      ]);
 
     return await agent.prompt(input.text, { signal: input.signal });
   };

@@ -41,6 +41,7 @@ const jobSchema = v.object({
 });
 
 type Job = v.InferOutput<typeof jobSchema>;
+type Progress = { output: string; generatingApp: boolean };
 type Pending = { request: Approval; resolve: (allow: boolean) => void };
 const runSchema = v.object({
   id: identifier,
@@ -49,6 +50,7 @@ const runSchema = v.object({
   prompt: text,
   status: statusSchema,
   output: v.optional(v.string()),
+  generatingApp: v.optional(v.boolean()),
 });
 const example = { actorId: "launch", operationId: "job-1" };
 const request = v.object({
@@ -58,7 +60,7 @@ const request = v.object({
   directory: v.string(),
 });
 
-function view(job: Job): Run {
+function view(job: Job, progress?: Progress, compact = false): Run {
   const result = {
     requester: job.caller,
     prompt: job.prompt,
@@ -66,6 +68,14 @@ function view(job: Job): Run {
     actorId: job.actor,
     status: job.status,
   };
+
+  if (job.status === "executing" && progress?.output) {
+    if (compact && progress.generatingApp) return { ...result, generatingApp: true };
+
+    if (compact && progress.output.length < 14 && /^\s*[<`]/.test(progress.output)) return result;
+
+    return { ...result, output: progress.output.slice(-4096) };
+  }
 
   return job.output === null ? result : { ...result, output: job.output };
 }
@@ -81,12 +91,15 @@ export function createRuns(
   const { database } = store;
   const active = new Map<string, AbortController>();
   const executing = new Set<string>();
+  const streaming = new Map<string, Progress>();
   const approvals = new Map<string, Pending>();
+  const settled = new Set<(id: string) => void>();
   let closed = false;
 
   database.exec(`
  CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,actor TEXT REFERENCES actors(id),caller TEXT,prompt TEXT,status TEXT,output TEXT);
  CREATE TABLE IF NOT EXISTS previews(run TEXT PRIMARY KEY REFERENCES runs(id),actor TEXT REFERENCES actors(id),revision INTEGER,data TEXT);
+ CREATE INDEX IF NOT EXISTS run_activity ON runs(actor,(status='executing'));
  CREATE INDEX IF NOT EXISTS run_status ON runs(status,actor);
  UPDATE runs SET status='recovery-required' WHERE status='executing';
  `);
@@ -106,6 +119,7 @@ export function createRuns(
       "UPDATE runs SET status=?,output=? WHERE id=? AND status IN ('queued','executing')",
       [status, output, job.id],
     );
+    for (const wake of settled) wake(job.id);
   }
   function clear(id: string) {
     active.get(id)?.abort();
@@ -170,19 +184,49 @@ export function createRuns(
     },
   );
 
+  function recentPrompts(actorId: string) {
+    const rows = database
+      .query<{ prompt: string }, [string]>(
+        "SELECT prompt FROM runs WHERE actor=? AND status='completed' ORDER BY rowid DESC LIMIT 3",
+      )
+      .all(actorId);
+
+    return v
+      .parse(v.array(v.object({ prompt: text })), rows)
+      .toReversed()
+      .map((row) => row.prompt.slice(0, 500));
+  }
   async function dispatch(job: Job, caller: Principal, controller: AbortController) {
     try {
       const snapshot = store.read(job.actor);
       const baseRevision = snapshot.revision;
-      let progress = "";
+      let checkpoint = 0;
+      const progress = { output: "", generatingApp: false };
+
+      streaming.set(job.id, progress);
       const output = await execute({
         snapshot,
+        recentPrompts: snapshot.kind === "artifact" ? recentPrompts(job.actor) : undefined,
         progress(message) {
           if (closed || controller.signal.aborted) return;
 
-          progress = (progress + message).slice(-4096);
+          // Keep the app marker even after the opening tag leaves the live tail.
+          progress.generatingApp ||= /<!doctype\s+html|<html\b|```html/i.test(
+            progress.output.slice(-32) + message,
+          );
+          progress.output += message;
+
+          if (progress.output.length > 8192) progress.output = progress.output.slice(-4096);
+
+          // Reads see the live tail immediately. Checkpoint at most twice a second
+          // for restart recovery. A terminal transition always persists the full result.
+          const now = performance.now();
+
+          if (now < checkpoint) return;
+
+          checkpoint = now + 500;
           database.run("UPDATE runs SET output=? WHERE id=? AND status='executing'", [
-            progress,
+            progress.output.slice(-4096),
             job.id,
           ]);
         },
@@ -210,6 +254,7 @@ export function createRuns(
         );
     } finally {
       clear(job.id);
+      streaming.delete(job.id);
       active.delete(job.id);
       executing.delete(job.actor);
 
@@ -266,17 +311,22 @@ export function createRuns(
         "run.list",
         "Inspect recent runs and live progress",
         "read",
-        v.strictObject(target),
+        v.strictObject({ ...target, compact: v.optional(v.boolean()) }),
         v.array(runSchema),
         { actorId: "launch" },
         (_, input) => {
           const rows = database
-            .query<v.InferInput<typeof jobSchema>, [string]>(
-              "SELECT * FROM runs WHERE actor=? ORDER BY (status='executing') DESC, rowid DESC LIMIT 10",
+            .query<v.InferInput<typeof jobSchema>, [number, string]>(
+              `SELECT id,actor,caller,prompt,status,
+               CASE WHEN ? AND (status='recovery-required' OR (status='completed' AND octet_length(output)>1024))
+                    THEN NULL ELSE output END AS output
+               FROM runs WHERE actor=? ORDER BY (status='executing') DESC, rowid DESC LIMIT 10`,
             )
-            .all(input.actorId);
+            .all(Number(input.compact === true), input.actorId);
 
-          return v.parse(v.array(jobSchema), rows).map(view);
+          return v
+            .parse(v.array(jobSchema), rows)
+            .map((job) => view(job, streaming.get(job.id), input.compact));
         },
       ),
     );
@@ -352,7 +402,7 @@ export function createRuns(
         v.strictObject({ ...target, id: identifier }),
         runSchema,
         { actorId: "launch", id: "run-1" },
-        (_, input) => view(find(input.id, input.actorId)),
+        (_, input) => view(find(input.id, input.actorId), streaming.get(input.id)),
       ),
     );
     add(
@@ -411,5 +461,5 @@ export function createRuns(
     for (const id of active.keys()) clear(id);
   }
 
-  return { register, pump, close };
+  return { register, pump, close, settled };
 }
