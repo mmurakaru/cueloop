@@ -17,7 +17,11 @@ export function Split({ direction, first, second }: SplitProps) {
 
   return (
     <Group orientation={direction} defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
-      <Panel id={firstId} minSize={direction === "vertical" ? "36%" : "22%"} defaultSize="56%">
+      <Panel
+        id={firstId}
+        minSize={direction === "vertical" ? "36%" : "22%"}
+        defaultSize={direction === "horizontal" ? "42%" : "56%"}
+      >
         {first}
       </Panel>
       <Separator className="divider" aria-label="Resize panes" />

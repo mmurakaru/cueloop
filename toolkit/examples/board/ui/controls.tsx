@@ -1,4 +1,5 @@
 const paths = {
+  app: "M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 9h18M6 6h.1M9 6h.1",
   right: "M3 4H21V20H3Z M12 4V20",
   below: "M3 4H21V20H3Z M3 12H21",
   maximize: "M4 10V4H10 M14 4H20V10 M20 14V20H14 M10 20H4V14",

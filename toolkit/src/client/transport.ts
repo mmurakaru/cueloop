@@ -139,7 +139,13 @@ export async function connect(options: Connection | { invite: string }) {
       request.reject(new CueloopError(response.error.code, response.error.message));
     else request.resolve(response.result);
   });
-  async function call<T extends Json = Json>(method: string, parameters: Fields = {}): Promise<T> {
+  async function call<T extends Json = Json>(
+    method: string,
+    parameters: Fields = {},
+    signal?: AbortSignal,
+  ): Promise<T> {
+    signal?.throwIfAborted();
+
     if (socket.readyState !== WebSocket.OPEN)
       throw new CueloopError("disconnected", "Connection closed");
 
@@ -147,11 +153,19 @@ export async function connect(options: Connection | { invite: string }) {
     const request = Promise.withResolvers<Json>();
     const message = JSON.stringify({ id, method, params: parameters });
 
-    pending.set(id, request);
-    socket.send(message);
+    const abort = () => request.reject(signal?.reason);
 
-    // SAFETY: The server validates each response against the registered output schema.
-    return request.promise as Promise<T>;
+    signal?.addEventListener("abort", abort, { once: true });
+    pending.set(id, request);
+    try {
+      socket.send(message);
+
+      // SAFETY: The server validates each response against the registered output schema.
+      return (await request.promise) as T;
+    } finally {
+      signal?.removeEventListener("abort", abort);
+      pending.delete(id);
+    }
   }
   const close = () => socket.close();
 

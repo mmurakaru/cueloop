@@ -17,7 +17,15 @@ import {
   type Json,
 } from "../protocol.js";
 import * as v from "valibot";
-import { fields, asFields, decode, identifier, json, type Definition } from "./contracts.js";
+import {
+  fields,
+  isFields,
+  asFields,
+  decode,
+  identifier,
+  json,
+  type Definition,
+} from "./contracts.js";
 import { createEngine } from "./engine.js";
 import { createInspection } from "./inspection.js";
 import { isOwner, owner, secret, subject } from "./store.js";
@@ -38,7 +46,7 @@ export interface ServerOptions {
   renderPage?: () => string;
   setup?: import("node:http").RequestListener;
 }
-type Peer = { principal?: Principal; subscriptions: Set<string> };
+type Peer = { principal?: Principal; subscriptions: Set<string>; waits: Set<() => void> };
 type Socket = WebSocket & { data: Peer };
 const requestSchema = v.strictObject({
   id: identifier,
@@ -109,6 +117,36 @@ async function listen(options: ServerOptions, lock: DatabaseSync) {
 
     return credentials;
   }
+  async function waitForRun(socket: Socket, caller: Principal, input: Fields) {
+    const run = engine.call(caller, "run.get", input);
+
+    if (!isFields(run) || (run.status !== "queued" && run.status !== "executing")) return run;
+
+    const { waits } = socket.data;
+
+    if (waits.size >= 32) reject("busy", "Too many concurrent run waits");
+
+    const ready = Promise.withResolvers<void>();
+    const wake = (id: string) => {
+      if (id === run.id) ready.resolve();
+    };
+    const timer = setTimeout(ready.resolve, 5000);
+
+    waits.add(ready.resolve);
+    engine.settled.add(wake);
+    try {
+      await ready.promise;
+    } finally {
+      clearTimeout(timer);
+      waits.delete(ready.resolve);
+      engine.settled.delete(wake);
+    }
+
+    if (!peers.has(socket)) reject("disconnected", "Connection closed");
+
+    // A grant may have changed while the result was pending.
+    return engine.call(caller, "run.get", input);
+  }
   async function handle(socket: Socket, method: string, input: Fields): Promise<Json> {
     if (method === "connect") return connect(socket, input);
 
@@ -126,6 +164,8 @@ async function listen(options: ServerOptions, lock: DatabaseSync) {
       if (method === "app.inspect")
         return engine.inspect(decode(identifier, input.actorId ?? null));
     }
+
+    if (method === "run.wait") return waitForRun(socket, caller, input);
 
     if (method === "watch") {
       const actorId = decode(identifier, input.actorId ?? null);
@@ -232,11 +272,12 @@ async function listen(options: ServerOptions, lock: DatabaseSync) {
   const sockets = new WebSocketServer({ server, path: "/socket", maxPayload: 1_600_000 });
 
   sockets.on("connection", (peer) => {
-    const data: Peer = { subscriptions: new Set() };
+    const data: Peer = { subscriptions: new Set(), waits: new Set() };
     const socket = Object.assign(peer, { data });
 
     socket.on("close", () => {
       peers.delete(socket);
+      for (const stop of data.waits) stop();
       inspection.close(socket);
     });
     socket.on("error", () => socket.terminate());

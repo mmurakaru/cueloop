@@ -127,6 +127,7 @@ test("a clean install opens a board and preserves a card across host restarts", 
 
   await verifyPublication(previewHost, createServer, createCueloop);
   await verifyPendingPublication(previewHost, createServer, createCueloop);
+  await verifyLiveRuns(previewHost, createServer, createCueloop);
 });
 
 async function verifyInstallation(project) {
@@ -501,4 +502,84 @@ async function verifyPendingPublication(options, start, connect) {
   assert.equal(published.state.release.version, 1);
   assert.deepEqual(await board.call("publish", plan, "publish-once"), published);
   assert.deepEqual(await board.get(), published);
+}
+
+async function verifyLiveRuns(options, start, connect) {
+  const answer = Promise.withResolvers();
+  const rendering = Promise.withResolvers();
+  const contexts = [];
+  const html = "<!doctype html><html>" + "x".repeat(5000) + "</html>";
+
+  async function generate(input) {
+    contexts.push(input.recentPrompts);
+
+    if (input.text === "Render") {
+      input.progress("<!doc");
+      input.progress(html.slice(5, 32));
+      input.progress(html.slice(32));
+      rendering.resolve();
+
+      return answer.promise;
+    }
+
+    if (input.text === "Stop") {
+      input.progress("Preparing ");
+      input.progress("an answer");
+      await input.approve({ directory: ".", command: "pwd" });
+
+      return "Stopped";
+    }
+
+    return "Done";
+  }
+  using server = await start({ ...options, execute: generate });
+  using client = await connect(server.connection);
+  const app = await client.artifacts.create({
+    title: "App",
+    mediaType: "text/html",
+    content: "<html></html>",
+  });
+  const id = app.id;
+  const link = await app.share({ role: "viewer" });
+  using viewer = await connect({ invite: link.url });
+  const first = await app.submit("Render");
+  const signal = AbortSignal.timeout(5000);
+
+  await rendering.promise;
+  const [active] = await client.runs.activity(id);
+
+  assert.equal(active.generatingApp, true);
+  assert.equal(active.output, undefined);
+  assert.equal((await client.runs.get(id, first.id)).output, html.slice(-4096));
+  const abort = new AbortController();
+  const abandoned = client.runs.wait(id, first.id, abort.signal);
+  const waiting = client.runs.wait(id, first.id, signal);
+  const revoked = assert.rejects(viewer.runs.wait(id, first.id, signal), { code: "forbidden" });
+
+  // Read over both sockets to confirm the earlier waits reached the server.
+  await Promise.all([client.runs.activity(id), viewer.runs.activity(id)]);
+  abort.abort();
+  await assert.rejects(abandoned, { name: "AbortError" });
+  await client.permissions.revoke({ actorId: id, principal: viewer.principal });
+  answer.resolve(html);
+  await revoked;
+  assert.equal((await waiting).output, html);
+  assert.equal((await client.runs.list(id))[0].output, html);
+  assert.equal((await client.runs.activity(id))[0].output, undefined);
+  await assert.rejects(viewer.runs.activity(id), { code: "forbidden" });
+
+  const stop = await app.submit("Stop");
+  const cancelled = client.runs.wait(id, stop.id, signal);
+
+  assert.equal((await client.runs.activity(id))[0].output, "Preparing an answer");
+  await client.runs.cancel(id, stop.id);
+  assert.equal((await cancelled).status, "cancelled");
+
+  const messages = ["old", "a".repeat(600), "middle", "recent", "final"];
+  const jobs = await Promise.all(messages.map((message) => app.submit(message)));
+
+  await Promise.all(jobs.map((job) => client.runs.wait(id, job.id, signal)));
+  assert.deepEqual(contexts[2], ["Render"]);
+  assert.deepEqual(contexts.at(-1), ["a".repeat(500), "middle", "recent"]);
+  assert.equal((await client.runs.activity(id))[0].output, "Done");
 }

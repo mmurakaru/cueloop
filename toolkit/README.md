@@ -10,7 +10,7 @@ From the repository root or `toolkit/`, use Node.js 24.12+ with npm on macOS or 
 npm run dev
 ```
 
-The first launch installs dependencies, builds the workspace and opens a private browser link. Choose **Continue with ChatGPT**, **Continue with Grok** or **Skip for now**. Chat and boards work without a provider. When you sign in, Cueloop selects the provider’s default model when available, otherwise the first model listed. Open **Settings → Connect provider** to sign in later or renew access. Try **Ask agent** in chat or **Ask agent for priorities** on a board.
+The first launch installs dependencies, builds the workspace and opens a private browser link. Choose **Continue with ChatGPT**, **Continue with Grok** or **Skip for now**. Chat and boards work without a provider. When you sign in, Cueloop selects the provider’s default model when available, otherwise the first model listed. Open **Settings → Connect provider** to sign in later or renew access. Send a prompt directly in chat or choose **Ask agent for priorities** on a board.
 
 The dev server listens on 127.0.0.1:4173. Keep the single-use startup link private. Development data and provider credentials persist separately under `~/.cueloop/dev`. Kundi tools run with your local permissions. Only grant prompt access to people you trust. Stop with Ctrl+C and rerun after source changes. The legacy Thread command is available from the root with `bun run dev:thread`.
 
@@ -18,7 +18,7 @@ The dev server listens on 127.0.0.1:4173. Keep the single-use startup link priva
 
 From this directory, run `docker compose up --build -d`. Open [the workspace](http://127.0.0.1:4173) and paste the key from `docker compose exec workspace cueloop workspace key`. Keep the key private. The named volume stores the key, conversations and boards. Use `docker compose down` to stop the workspace and keep the data.
 
-Select **New chat** and enter a title. Send a message with Enter or insert a line break with Shift+Enter. Type `/board Release checklist` or select **New board**. Add a card and change its status. Expand a session in the left panel to reopen a board. On a phone, use the back arrow to return to chat. Drafts stay in the tab when you change sessions. Settings stores the display theme in the browser.
+Select **New chat**. The first message gives it a title in the sidebar. Press Ctrl+K or ⌘K to search. Send a message with Enter or insert a line break with Shift+Enter. Type `/board Release checklist` or select **New board**. Add a card and change its status. Expand a session in the left panel to reopen a board. On a phone, use the back arrow to return to chat. Drafts stay in the tab when you change sessions. Settings stores the display theme in the browser.
 
 **Share** creates a single-use link for an editor or viewer. A chat invitation can include the attachments present when you create the link. Review and revoke each grant from the corresponding Share dialog. Each link creates a separate identity and expires after 24 hours. An accepted grant remains active until revoked. Use a separate browser tab for each invitation. The default address works on the host machine. For remote use, provide an HTTPS reverse proxy with WebSocket support for `/socket` and open the workspace through that address before sharing.
 
@@ -58,7 +58,7 @@ The host passes a JSON copy of the input to a fresh QuickJS context in a worker.
 
 ## Connect an agent
 
-For a workspace started outside the dev launcher, sign in with Kundi on the trusted host and set `CUELOOP_MODEL` to an available model before starting the workspace. In Compose, run `docker compose exec workspace node node_modules/@90percent/kundi/kundi.mjs login openai` and recreate the workspace with the model set. Use `/agent` followed by a prompt in chat. The host owns the Kundi credentials. Only the owner can approve shell requests.
+For a workspace started outside the dev launcher, sign in with Kundi on the trusted host and set `CUELOOP_MODEL` to an available model before starting the workspace. In Compose, run `docker compose exec workspace node node_modules/@90percent/kundi/kundi.mjs login openai` and recreate the workspace with the model set. Send a prompt in chat. The host owns the Kundi credentials. Only the owner can approve shell requests.
 
 Kundi tools run with the host process permissions. Use a dedicated environment for trusted users and review shell requests before approval. The preview limits apply to generated functions. They do not confine the host agent or its tools.
 
@@ -72,13 +72,13 @@ Use `npm pack` in this directory to create a tarball. Install the tarball in a s
 
 Select **Split right** or **Split below** in the chat header to open another attachment. If there are no unused attachments, the owner can create a board. Drag the divider or focus it and use the arrow keys. Maximize a pane to work in it alone. Restore the panes to return to the split. Closing a pane keeps the board in the session tree.
 
-The composer sends a team message by default. Choose **Ask agent** to start a prompt. **Ask about board** targets the selected board. The composer shows the recipient and keeps it with the draft when you switch panes. Choose **Remove agent** to return to a team message. Share each new attachment with the people who need access.
+With a provider connected and prompt access, messages go to **Agent** by default. Choose **Team** to send messages without invoking the agent. Your choice stays with the chat while the tab is open. Each board and app has its own prompt field. Share each new attachment with the people who need access.
 
 ## Build an interactive app
 
-As the workspace owner, choose **Ask agent** and try “Build a two-player tic-tac-toe game.” A complete HTML response opens as an app beside the conversation. Enter “Make the background red” below the app. The agent receives the current source with your edit. A valid result replaces that version only if nobody else changed it first. Keep the tab open until the edit finishes.
+As the workspace owner, try “Build a two-player tic-tac-toe game.” A complete HTML response opens as an app beside the conversation. Enter “Make the background red” below the app. Ask a question in the app composer to get a reply without creating a version. The agent receives the current source and up to three recent app prompts, each limited to 500 characters. Small edits can replace matching fragments in one step. Anyone with app access can read app prompts and replies. A valid result replaces that version only if nobody else changed it first. Keep the tab open until the edit finishes.
 
-Keep the app open and select **Ask agent** in chat to ask about its current state. Owner prompts include up to 32,000 characters of rendered text per open app in the session. App edits include the app's rendered text and source. Both prompts include app state when its JSON fits in 32,000 characters. Treat preview content as data you share with the model. Replies appear in the session.
+Keep the app open and use the main chat to ask about its current state. Owner prompts include up to 32,000 characters of rendered text per open app in the session. App edits include the app's rendered text and source. Both prompts include app state when its JSON fits in 32,000 characters. Treat preview content as data you share with the model. Replies appear in the session.
 
 Run `cueloop api call actor.list` to find the artifact ID. Run `cueloop app inspect ACTOR_ID` as the owner to read the saved source, live HTML, rendered text, app state and revision as JSON. The agent can request this command through shell approval. Keep the current version open in one owner tab. Inspection reads the DOM, including ordinary form values. To expose data such as filtered cards, define a synchronous function such as `window.cueloopState = () => ({ cards })` in the app. Return a JSON object and omit sensitive values. The inspector cannot read other JavaScript variables or canvas pixels. The preview response has a 1 MB limit.
 

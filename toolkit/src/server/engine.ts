@@ -406,6 +406,7 @@ export function createEngine(
     listeners,
     access,
     pump: runs.pump,
+    settled: runs.settled,
     close() {
       runs.close();
       database.close();

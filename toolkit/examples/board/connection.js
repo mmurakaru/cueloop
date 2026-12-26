@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useMemo, useEffect, useState, useRef, useCallback } from "react";
 import { createCueloop } from "@90percent/cueloop";
 
 export function signOut() {
@@ -24,8 +24,14 @@ export function useWorkspace(client, disconnect, report, draftState) {
   const [selection, select] = useState(sessionStorage.session);
   const [ready, setReady] = useState(false);
   const sessionId = actors.get(selection)?.kind === "session" ? selection : undefined;
-  const sessions = [...actors.values()].filter((item) => item.kind === "session").toReversed();
-  const boards = [...actors.values()].filter((item) => ["board", "artifact"].includes(item.kind));
+  const sessions = useMemo(
+    () => [...actors.values()].filter((item) => item.kind === "session").toReversed(),
+    [actors],
+  );
+  const boards = useMemo(
+    () => [...actors.values()].filter((item) => ["board", "artifact"].includes(item.kind)),
+    [actors],
+  );
   const board =
     boards.find((item) => item.id === selection) ?? (!sessions.length ? boards[0] : undefined);
   const session =
@@ -170,20 +176,23 @@ export function useWorkspace(client, disconnect, report, draftState) {
 
     return !!item && (owner || actions.includes(action));
   }
-  function draft(id, targetId) {
+  function draft(id, defaultMode) {
     const saved = drafts.get(id);
 
     return {
       value: saved?.value ?? "",
-      recipient: saved?.recipient,
+      mode: saved?.mode ?? defaultMode,
+      setMode: (mode) =>
+        setDrafts((previous) =>
+          new Map(previous).set(id, { ...previous.get(id), mode, explicit: true }),
+        ),
       onChange: (value) =>
         setDrafts((previous) => {
           const next = new Map(previous);
-          const recipient = value.trimStart().startsWith("/agent ")
-            ? (previous.get(id)?.recipient ?? targetId)
-            : undefined;
+          const existing = previous.get(id);
 
-          if (value) next.set(id, { value, recipient });
+          if (value || existing?.explicit)
+            next.set(id, { ...existing, value, mode: existing?.mode ?? defaultMode });
           else next.delete(id);
 
           return next;

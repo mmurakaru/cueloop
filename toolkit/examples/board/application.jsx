@@ -1,8 +1,8 @@
 import * as v from "valibot";
-import { useEffect, useRef, useState } from "react";
-import { Form } from "react-aria-components";
-import { Action, Choice, Entry, usePending } from "./ui";
-import { editApplication, publishVersion } from "./application.js";
+import { memo, useEffect, useRef, useState } from "react";
+import { Form, TextArea, TextField } from "react-aria-components";
+import { Action, Choice, usePending } from "./ui";
+import { applicationResponse, editApplication, publishVersion } from "./application.js";
 import { Activity } from "./runs.jsx";
 
 const policy =
@@ -75,7 +75,7 @@ async function capturePreview(frame) {
   }
 }
 
-function AppFrame({ actor, hidden, client }) {
+const AppFrame = memo(function AppFrame({ actor, hidden, client }) {
   const frame = useRef(null);
   const { state, id, revision } = actor;
 
@@ -102,13 +102,170 @@ function AppFrame({ actor, hidden, client }) {
       }
     />
   );
+});
+
+function AppAnswer({ run, client }) {
+  const [output, setOutput] = useState();
+
+  useEffect(() => {
+    if (run.output !== undefined || run.status !== "completed") return;
+
+    let closed = false;
+
+    void client.runs.get(run.actorId, run.id).then(
+      (result) => {
+        if (!closed) setOutput(result.output);
+      },
+      () => {
+        if (!closed) setOutput("");
+      },
+    );
+
+    return () => {
+      closed = true;
+    };
+  }, [client, run.actorId, run.id, run.output, run.status]);
+
+  if (run.status === "cancelled") return "Stopped.";
+
+  if (run.status !== "completed")
+    return ["queued", "executing"].includes(run.status) ? null : "Request interrupted.";
+
+  const body = run.output ?? output;
+
+  if (body === undefined) return "Loading reply…";
+
+  const reply = applicationResponse(body);
+
+  if (!reply) return "Reply unavailable.";
+
+  return reply.answer ?? "Edit prepared.";
+}
+
+function AppHistory({ runs, client, recent }) {
+  const log = useRef(null);
+  const turns = new Map(runs.map((run) => [run.id, run]));
+
+  for (const turn of recent) if (turns.has(turn.id) || !turn.reply) turns.set(turn.id, turn);
+
+  const messages = [...turns.values()].slice(-10);
+  const last = messages.at(-1);
+
+  const latest = last && [last.id, last.status, !!last.reply].join("/");
+
+  useEffect(() => {
+    if (latest) log.current.scrollTop = log.current.scrollHeight;
+  }, [latest]);
+
+  return (
+    <div className="app-history" role="log" aria-label="App chat" ref={log}>
+      {!messages.length && <p>Ask about this app or describe a change.</p>}
+      {messages.map((turn) => (
+        <article key={turn.id}>
+          <p aria-label="You">{turn.prompt}</p>
+          <div>{turn.local ? turn.reply : <AppAnswer run={turn} client={client} />}</div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function AppChat({ actor, client, draft, pending, run }) {
+  const [expanded, setExpanded] = useState(false);
+  const [recent, setRecent] = useState([]);
+  const [refresh, update] = useState(0);
+  const input = useRef(null);
+
+  function submit(event) {
+    event.preventDefault();
+    const prompt = draft.value.trim();
+
+    if (!prompt || pending) return;
+
+    setExpanded(true);
+    input.current.focus();
+    void run(async () => {
+      const optimistic = crypto.randomUUID();
+      let id = optimistic;
+
+      function show(reply) {
+        const turn = { local: true, id, prompt, reply };
+
+        setRecent((previous) =>
+          [...previous.filter((item) => item.id !== optimistic && item.id !== turn.id), turn].slice(
+            -10,
+          ),
+        );
+      }
+
+      show();
+      try {
+        const reply = await editApplication(client, actor, prompt, (request) => {
+          id = request.id;
+          show();
+          update((value) => value + 1);
+        });
+
+        show(reply);
+        draft.onChange("");
+      } catch (error) {
+        show("No changes applied.");
+        throw error;
+      } finally {
+        update((value) => value + 1);
+      }
+    });
+  }
+
+  return (
+    <div className="app-chat">
+      <Activity owner connected {...{ actor, client, refresh }}>
+        {({ runs }) =>
+          expanded && <AppHistory runs={runs.toReversed()} client={client} recent={recent} />
+        }
+      </Activity>
+      <Form className="app-edit" aria-label="App composer" onSubmit={submit}>
+        <Action
+          icon="chat"
+          aria-label={expanded ? "Hide app chat" : "Show app chat"}
+          aria-expanded={expanded}
+          onPress={() => setExpanded(!expanded)}
+        />
+        <TextField
+          aria-label="Edit app"
+          value={pending ? "" : draft.value}
+          onChange={draft.onChange}
+          isReadOnly={pending}
+        >
+          <TextArea
+            ref={input}
+            rows={1}
+            maxLength={16000}
+            placeholder={pending ? "Waiting for reply…" : "Ask or edit this app…"}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+        </TextField>
+        <Action
+          type="submit"
+          className="primary"
+          aria-label="Apply edit"
+          icon="send"
+          isDisabled={pending || !draft.value.trim()}
+        />
+      </Form>
+    </div>
+  );
 }
 
 function Versions({ actor, client, owner, connected, draft }) {
   const [selection, setSelection] = useState();
   const history = selection?.base === actor.revision ? selection.version : undefined;
   const [source, setSource] = useState(false);
-  const [refresh, update] = useState(0);
   const { run, error, pending } = usePending();
   const current = history ?? actor;
   const options = Object.fromEntries(
@@ -154,41 +311,7 @@ function Versions({ actor, client, owner, connected, draft }) {
         actor={current}
         client={owner ? client : undefined}
       />
-      {owner && connected && !history && (
-        <>
-          <Activity {...{ actor, client, owner, connected, refresh }} />
-          <Form
-            className="app-edit"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const text = draft.value.trim();
-
-              if (!text || pending) return;
-
-              void run(async () => {
-                await editApplication(client, actor, text, () => update((value) => value + 1));
-                draft.onChange("");
-              });
-            }}
-          >
-            <Entry
-              id={"edit-" + actor.id}
-              maximumLength={16000}
-              label="Edit app"
-              placeholder="Describe a change…"
-              {...draft}
-              readOnly={pending}
-            />
-            <Action
-              type="submit"
-              className="primary"
-              aria-label="Apply edit"
-              icon="send"
-              isDisabled={pending || !draft.value.trim()}
-            />
-          </Form>
-        </>
-      )}
+      {owner && connected && !history && <AppChat {...{ actor, client, draft, pending, run }} />}
       {error && <p role="alert">{error}</p>}
     </>
   );
