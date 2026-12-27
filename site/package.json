@@ -29,10 +29,10 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@cloudflare/workers-types": "5.20261216.1",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@types/bun": "^1.4.5",
     "typescript": "^6.0.0",
-    "wrangler": "4.176.0"
+    "wrangler": "4.176.2"
   },
   "overrides": {
     "css-select": "^7.0.0",
