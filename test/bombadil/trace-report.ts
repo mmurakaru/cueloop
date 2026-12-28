@@ -34,6 +34,11 @@ const TraceStateSchema = valibot.object({
   metadata: TraceEntrySchema,
   screen: valibot.nullable(valibot.string()),
 });
+/** Bombadil ends a trace with this record when the time limit interrupts an action. */
+const TraceTimeLimitSchema = valibot.object({
+  error: valibot.object({ kind: valibot.literal("time_limit") }),
+});
+const TraceRecordSchema = valibot.union([TraceStateSchema, TraceTimeLimitSchema]);
 
 interface TerminalSize {
   columns: number;
@@ -106,7 +111,11 @@ export async function summarizeBombadilTrace(
 
   try {
     for await (const line of lines) {
-      const { metadata, screen } = valibot.parse(TraceStateSchema, JSON.parse(line));
+      const record = valibot.parse(TraceRecordSchema, JSON.parse(line));
+
+      if ("error" in record) continue;
+
+      const { metadata, screen } = record;
       const { action, violations: stateViolations } = metadata;
 
       summary.states += 1;
