@@ -45,7 +45,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@90percent/kundi": "0.1.0-beta.11",
+    "@90percent/kundi": "0.1.0-beta.14",
     "@cueloop/daemon": "0.1.0-alpha.125",
     "@cueloop/schema": "0.1.0-alpha.125",
     "@cueloop/sync": "0.1.0-alpha.125",
