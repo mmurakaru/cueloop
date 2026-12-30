@@ -10,7 +10,8 @@ enum Smoke {
         precondition(identity.principal.owner)
         let status: Status = try await server.call("workspace.status")
         precondition(status.connected)
-        let chat = try await server.change("actor.create", ["kind": "session", "initial": ["title": "New chat"]])
+        let workspace: [String: String] = try await server.call("workspace.create", ["name": "Mobile", "operationId": UUID().uuidString])
+        let chat = try await server.change("actor.create", ["workspaceId": workspace["id"]!, "kind": "session", "initial": ["title": "New chat"]])
         let _: Snapshot = try await server.call("watch", ["actorId": chat.id])
         var delivered = false
         server.changed = { if $0.id == chat.id { delivered = true } }
@@ -20,7 +21,7 @@ enum Smoke {
         let result: Run = try await server.call("run.wait", ["actorId": chat.id, "id": run.id])
         guard delivered, let html = Revision.document(result.output ?? "") else { fatalError("Missing update") }
         let app = try await server.change("actor.create", [
-            "kind": "artifact", "sessionId": chat.id,
+            "kind": "artifact", "sessionId": chat.id, "workspaceId": chat.workspaceId,
             "initial": ["title": Revision.title(html), "mediaType": "text/html", "content": html]
         ])
         let edit: Run = try await server.call("actor.prompt", ["actorId": app.id, "operationId": UUID().uuidString, "text": "Make it red"])

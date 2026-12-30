@@ -241,6 +241,10 @@ private struct Transcript: View {
                                         catch { workspace.notice = error.localizedDescription }
                                     }
                                 }
+                            } else if workspace.actors["preview-" + message.id] == nil {
+                                DisclosureGroup("HTML source") {
+                                    Text(html).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                                }
                             }
                         } else {
                             Bubble(text: message.body, mine: message.author == workspace.member,
@@ -373,7 +377,7 @@ private struct BoardView: View {
                     Button("Add") {
                         let value = title
                         title = ""
-                        Task { await workspace.board(item.id, change: "addCard", args: ["title": value]) }
+                        Task { await workspace.board(item.id, change: "addCard", arguments: ["title": value]) }
                     }.disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -383,7 +387,7 @@ private struct BoardView: View {
                         Menu {
                             ForEach(["Todo", "Doing", "Done"], id: \.self) { next in
                                 Button(next) {
-                                    Task { await workspace.board(item.id, change: "moveCard", args: ["id": card.id, "status": next]) }
+                                    Task { await workspace.board(item.id, change: "moveCard", arguments: ["id": card.id, "status": next]) }
                                 }
                             }
                         } label: {

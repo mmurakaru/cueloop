@@ -2,6 +2,7 @@ import { build } from "esbuild";
 import { cp, readFile, writeFile } from "node:fs/promises";
 
 const directory = "dist/web/";
+
 await cp(new URL("../../apps/web/", import.meta.url), directory, {
   recursive: true,
   filter: (file) =>

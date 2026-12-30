@@ -23,6 +23,11 @@ import Combine
     private var refresh: Task<Void, Never>?
     private var lastPath: [String] = []
     private var attempt = 0
+    private struct PendingEdit {
+        let snapshot: Snapshot
+        let request: Run
+    }
+    private var pendingEdits: [String: PendingEdit] = [:]
 
     struct Turn: Identifiable {
         let id: String
@@ -72,6 +77,12 @@ import Combine
             member = identity.principal
             path = identity.actorId.map { [$0] } ?? lastPath.filter { actors[$0] != nil }
             attempt = 0
+            if identity.principal.owner {
+                for (identifier, edit) in pendingEdits where actors[identifier] != nil {
+                    busy.insert(identifier)
+                    Task { await completeEdit(edit, server: server) }
+                }
+            }
             refresh = Task { [weak self] in
                 while !Task.isCancelled {
                     do {
@@ -151,6 +162,7 @@ import Combine
         activity = [:]
         busy = []
         turns = [:]
+        pendingEdits = [:]
         approvals = []
         notice = nil
         connecting = false
@@ -174,17 +186,18 @@ import Combine
         permissions[identifier] = nil
         drafts[identifier] = nil
         turns[identifier] = nil
+        pendingEdits[identifier] = nil
         destinations[identifier] = nil
         if let index = path.firstIndex(of: identifier) { path.removeSubrange(index...) }
     }
 
-    private func watch(_ id: String, _ server: WorkspaceSocket) async throws {
-        guard server === connection, watched.insert(id).inserted else { return }
+    private func watch(_ actorIdentifier: String, _ server: WorkspaceSocket) async throws {
+        guard server === connection, watched.insert(actorIdentifier).inserted else { return }
         do {
-            let snapshot: Snapshot = try await server.call("watch", ["actorId": id])
-            if server === connection, watched.contains(id) { accept(snapshot) }
+            let snapshot: Snapshot = try await server.call("watch", ["actorId": actorIdentifier])
+            if server === connection, watched.contains(actorIdentifier) { accept(snapshot) }
         } catch {
-            if server === connection { watched.remove(id) }
+            if server === connection { watched.remove(actorIdentifier) }
             throw error
         }
     }
@@ -220,7 +233,11 @@ import Combine
     func create(boardIn parent: String? = nil, title: String = "New chat") async {
         guard let server = connection else { return }
         var request: [String: Any] = ["kind": parent == nil ? "session" : "board", "initial": ["title": title]]
-        if let parent { request["sessionId"] = parent }
+        if let parent {
+            guard let session = actors[parent] else { return }
+            request["sessionId"] = parent
+            request["workspaceId"] = session.workspaceId
+        }
         do {
             let actor = try await server.change("actor.create", request)
             try await watch(actor.id, server)
@@ -230,10 +247,10 @@ import Combine
         } catch { if connection === server { notice = error.localizedDescription } }
     }
 
-    func board(_ id: String, change: String, args: [String: String]) async {
+    func board(_ actorIdentifier: String, change: String, arguments: [String: String]) async {
         guard let server = connection else { return }
         do {
-            let item = try await server.change("board." + change, ["actorId": id, "args": args])
+            let item = try await server.change("board." + change, ["actorId": actorIdentifier, "args": arguments])
             if server === connection { accept(item) }
         } catch { if connection === server { notice = error.localizedDescription } }
     }
@@ -268,67 +285,91 @@ import Combine
     }
 
     func send(_ item: Snapshot, toAgent: Bool) async {
-        let id = item.id
-        let text = (drafts[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let server = connection, busy.insert(id).inserted else { return }
+        let actorIdentifier = item.id
+        let text = (drafts[actorIdentifier] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let server = connection, busy.insert(actorIdentifier).inserted else { return }
         defer {
             if server === connection {
-                busy.remove(id)
-                activity[id] = nil
+                busy.remove(actorIdentifier)
+                activity[actorIdentifier] = nil
             }
         }
         do {
             if !toAgent {
-                let updated = try await server.change("session.send", ["actorId": id, "args": ["body": text]])
+                let updated = try await server.change("session.send", ["actorId": actorIdentifier, "args": ["body": text]])
                 guard server === connection else { return }
                 accept(updated)
-                drafts[id] = nil
+                drafts[actorIdentifier] = nil
                 return
             }
             let app = item.kind == "artifact"
             let request: Run = try await server.call(app ? "actor.prompt" : "session.prompt", [
-                "actorId": id, "text": text, "operationId": UUID().uuidString
+                "actorId": actorIdentifier, "text": text, "operationId": UUID().uuidString
             ])
             guard connection === server else { return }
-            drafts[id] = nil
-            if app { turns[id, default: []].append(Turn(id: request.id, question: text, response: "")) }
-            let output = try await wait(request, actor: id, server: server)
-            guard connection === server else { return }
+            drafts[actorIdentifier] = nil
             if app {
-                let response = try await edit(item, output: output, server: server)
-                if server === connection, let index = turns[id]?.firstIndex(where: { $0.id == request.id }) {
-                    turns[id]?[index].response = response
-                }
-            } else if owner, let html = Revision.document(output) {
-                try await preview(request.id, html: html, session: id)
+                let edit = PendingEdit(snapshot: item, request: request)
+                pendingEdits[actorIdentifier] = edit
+                turns[actorIdentifier, default: []].append(Turn(id: request.id, question: text, response: ""))
+                await completeEdit(edit, server: server)
+                return
+            }
+            let output = try await wait(request, actor: actorIdentifier, server: server)
+            if connection === server, owner, let html = Revision.document(output) {
+                try await preview(request.id, html: html, session: actorIdentifier)
             }
         } catch {
             guard server === connection else { return }
-            if item.kind == "artifact", turns[id]?.last?.response == "" {
-                if let index = turns[id]?.indices.last { turns[id]?[index].response = "No changes applied." }
-                drafts[id] = text
-            }
             notice = error.localizedDescription
         }
     }
 
     func preview(_ message: String, html: String, session: String) async throws {
         guard let server = connection else { return }
+        guard let parent = actors[session] else { return }
         let identifier = "preview-" + message
         let app: Snapshot = try await server.call("actor.create", [
             "operationId": identifier, "actorId": identifier, "sessionId": session, "kind": "artifact",
-            "workspaceId": "default", "initial": ["title": Revision.title(html), "mediaType": "text/html", "content": html]
+            "workspaceId": parent.workspaceId, "initial": ["title": Revision.title(html), "mediaType": "text/html", "content": html]
         ])
         try await watch(app.id, server)
         if connection === server, path.last == session { path.append(app.id) }
     }
 
-    private func edit(_ item: Snapshot, output: String, server: WorkspaceSocket) async throws -> String {
+    private func completeEdit(_ pending: PendingEdit, server: WorkspaceSocket) async {
+        let identifier = pending.snapshot.id
+        let request = pending.request
+        guard server === connection, pendingEdits[identifier]?.request.id == request.id else { return }
+        let reply: String
+        do {
+            let output = try await wait(request, actor: identifier, server: server)
+            guard server === connection else { return }
+            reply = try await publish(pending, output: output, server: server)
+        } catch {
+            guard server === connection else { return }
+            drafts[identifier] = request.prompt
+            notice = error.localizedDescription
+            reply = "No changes applied."
+        }
+        guard server === connection else { return }
+        if let index = turns[identifier]?.firstIndex(where: { $0.id == request.id }) {
+            turns[identifier]?[index].response = reply
+        }
+        pendingEdits[identifier] = nil
+        activity[identifier] = nil
+        busy.remove(identifier)
+    }
+
+    private func publish(_ pending: PendingEdit, output: String, server: WorkspaceSocket) async throws -> String {
+        let item = pending.snapshot
         switch try Revision.apply(output, to: item.state.content ?? "") {
         case .answer(let answer): return answer
         case .update(let content):
             guard content != item.state.content else { return "No changes needed." }
-            let updated = try await server.change("artifact.publish", [
+            // A dropped acknowledgement must replay the original receipt, not publish twice.
+            let updated: Snapshot = try await server.call("artifact.publish", [
+                "operationId": "edit-" + pending.request.id,
                 "actorId": item.id, "expectedRevision": item.revision, "args": ["content": content]
             ])
             if server === connection { accept(updated) }

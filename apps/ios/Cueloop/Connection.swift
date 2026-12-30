@@ -63,6 +63,7 @@ struct Snapshot: Decodable, Identifiable {
     }
     let id: String
     let kind: String
+    let workspaceId: String
     let revision: Int
     let state: State
 
