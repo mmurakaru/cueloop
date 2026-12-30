@@ -1,6 +1,9 @@
 services:
   workspace:
-    build: .
+    build:
+      context: .
+      additional_contexts:
+        web: ../apps/web
     init: true
     environment:
       - CUELOOP_MODEL

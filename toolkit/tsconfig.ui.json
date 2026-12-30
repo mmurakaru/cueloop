@@ -6,8 +6,15 @@
     "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
+    "paths": {
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-aria-components": ["./node_modules/react-aria-components"],
+      "react-resizable-panels": ["./node_modules/react-resizable-panels"]
+    },
     "types": ["react", "node", "vite/client"]
   },
-  "include": ["examples/board/ui", "stories", ".storybook"]
+  "include": ["../apps/web/ui", "stories", ".storybook"]
 }

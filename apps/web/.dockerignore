@@ -1,0 +1,9 @@
+*
+!*.js
+!*.jsx
+!*.woff2
+!*.svg
+!*.html
+!*.css
+!*.txt
+!ui

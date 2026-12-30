@@ -36,7 +36,7 @@ delete process.env.CUELOOP_PUBLIC_URL;
 delete process.env.CUELOOP_MODEL;
 process.env.XDG_CONFIG_HOME = join(directory, "config");
 process.env.XDG_STATE_HOME = join(directory, "state");
-const { start } = await import("../examples/board/workspace.js");
+const { start } = await import("../dist/web/workspace.js");
 const { setup } = await import("./setup.mjs");
 
 await start(setup);

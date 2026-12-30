@@ -5,7 +5,4 @@
 !src
 !scripts
 !bin
-!examples
-examples/*
-!examples/board
 **/.env*
