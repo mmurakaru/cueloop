@@ -45,13 +45,13 @@
     "access": "public"
   },
   "dependencies": {
-    "@90percent/kundi": "0.1.0-beta.11",
+    "@90percent/kundi": "0.1.0-beta.14",
     "@cueloop/daemon": "0.1.0-alpha.125",
     "@cueloop/schema": "0.1.0-alpha.125",
     "@cueloop/sync": "0.1.0-alpha.125",
-    "@earendil-works/chord": "1.10.0",
-    "@earendil-works/pi-ai": "1.10.0",
-    "@earendil-works/pi-durable": "1.10.0",
+    "@earendil-works/chord": "1.11.0",
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-durable": "1.11.0",
     "valibot": "^1.6.0"
   },
   "engines": {
