@@ -34,6 +34,29 @@ enum Smoke {
         let ambiguous = #"{"edits":[{"find":"a","replace":"b"}]}"#
         precondition((try? Revision.apply(ambiguous, to: "<html>aa</html>")) == nil)
         precondition((try? Login(address: "http://example.com", token: "fake").socketURL()) == nil)
+        let model = Workspace()
+        await model.connect(login)
+        precondition(model.owner && model.agent, model.notice ?? "Missing owner")
+        await model.create()
+        guard let identifier = model.path.last, let session = model.actors[identifier] else {
+            fatalError(model.notice ?? "No new chat")
+        }
+        model.drafts[identifier] = "Build a counter"
+        await model.send(session, toAgent: true)
+        guard let preview = model.path.last, let snapshot = model.actors[preview], snapshot.kind == "artifact" else {
+            fatalError(model.notice ?? "Missing preview")
+        }
+        model.drafts[preview] = "Make it red"
+        await model.send(snapshot, toAgent: true)
+        precondition(model.actors[preview]?.revision == 2, model.notice ?? "No update")
+        model.signOut()
         print("Session, subscription, team message, app generation, targeted edit and publication passed.")
     }
+}
+
+// Command-line tests never access the runner's Keychain.
+enum Vault {
+    static func read() -> Login? { nil }
+    static func save(_ login: Login) throws {}
+    static func remove() throws {}
 }

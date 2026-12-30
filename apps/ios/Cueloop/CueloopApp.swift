@@ -96,8 +96,8 @@ private struct LibraryView: View {
             List {
                 if workspace.owner {
                     Button { Task { await workspace.create() } } label: {
-                        Label("New chat", systemImage: "square.and.pencil").fontWeight(.semibold)
-                    }
+                        Label("New chat", systemImage: "square.and.pencil").fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }.accessibilityIdentifier("create-chat")
                 }
                 ForEach(["session", "artifact", "board"], id: \.self) { kind in
                     let items = workspace.actors.values.filter {
@@ -307,6 +307,13 @@ private struct Composer: View {
     private var isApp: Bool { item.kind == "artifact" }
     private var available: Bool { workspace.agent && workspace.allows("prompt", on: item.id) }
     private var targetsAgent: Bool { isApp || (workspace.destinations[item.id] ?? available) }
+    private func submit() {
+        guard !targetsAgent || available else { return }
+        if isApp { expanded = true }
+        let recipient = targetsAgent
+        Task { await workspace.send(item, toAgent: recipient) }
+    }
+
     private var draft: Binding<String> {
         Binding(get: { workspace.drafts[item.id] ?? "" }, set: {
             workspace.destinations[item.id] = targetsAgent
@@ -341,15 +348,11 @@ private struct Composer: View {
                     }
                 }
                 TextField(isApp ? "Ask or edit this app…" : targetsAgent ? "Ask anything…" : "Message team…",
-                          text: draft, axis: .vertical)
+                          text: draft)
                     .accessibilityIdentifier("composer")
-                    .lineLimit(1...5).padding(.vertical, 11)
+                    .submitLabel(.send).onSubmit(submit).padding(.vertical, 11)
                     .disabled(workspace.busy.contains(item.id))
-                Button {
-                    if isApp { expanded = true }
-                    let recipient = targetsAgent
-                    Task { await workspace.send(item, toAgent: recipient) }
-                } label: {
+                Button(action: submit) {
                     Image(systemName: "arrow.up.circle.fill").font(.system(size: 32)).frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Send message")
