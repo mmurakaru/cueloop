@@ -333,6 +333,9 @@ import Combine
             "operationId": identifier, "actorId": identifier, "sessionId": session, "kind": "artifact",
             "workspaceId": parent.workspaceId, "initial": ["title": Revision.title(html), "mediaType": "text/html", "content": html]
         ])
+        guard connection === server else { return }
+        // The attachment notification can start a watch before creation returns.
+        accept(app)
         try await watch(app.id, server)
         if connection === server, path.last == session { path.append(app.id) }
     }

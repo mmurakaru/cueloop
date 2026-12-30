@@ -131,14 +131,25 @@ private struct LibraryView: View {
                 Button("Sign out", role: .destructive) { workspace.signOut() }
             }
             .navigationDestination(for: String.self) { identifier in
-                if let item = workspace.actors[identifier] {
-                    DetailView(item: item).id(identifier)
-                } else { ProgressView() }
+                Destination(identifier: identifier).id(identifier)
             }
         }
         .alert("Cueloop", isPresented: Binding(get: { workspace.notice != nil }, set: { if !$0 { workspace.notice = nil } })) {
             Button("OK") { workspace.notice = nil }
         } message: { Text(workspace.notice ?? "") }
+    }
+}
+
+private struct Destination: View {
+    @EnvironmentObject private var workspace: Workspace
+    let identifier: String
+
+    var body: some View {
+        if let item = workspace.actors[identifier] {
+            DetailView(item: item)
+        } else {
+            ProgressView("Opening…")
+        }
     }
 }
 
