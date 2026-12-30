@@ -1,0 +1,52 @@
+name: iOS
+on:
+  pull_request:
+    paths: ["apps/ios/**", "apps/web/**", "toolkit/**", ".github/workflows/ios.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/ios/**", "apps/web/**", "toolkit/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/ios
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Select Xcode 26
+        run: |
+          developer=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          test -n "$developer"
+          echo "DEVELOPER_DIR=$developer/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Build the server and run the Swift protocol test
+        run: |
+          npm --prefix ../../toolkit ci --ignore-scripts --no-audit --no-fund
+          npm --prefix ../../toolkit run build
+          xcrun swiftc -D DEBUG -swift-version 5 -parse-as-library Cueloop/Connection.swift Cueloop/Revision.swift Tests/Smoke.swift -o "$RUNNER_TEMP/smoke"
+          node Tests/host.mjs "$RUNNER_TEMP/smoke"
+      - name: Build and launch the simulator app
+        run: |
+          xcodebuild -scheme Cueloop -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Derived" build
+          phone=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;print(next(item["udid"] for runtime,items in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if "iOS" in runtime for item in items if "iPhone" in item["name"]))')
+          xcrun simctl bootstatus "$phone" -b
+          app="$RUNNER_TEMP/Derived/Build/Products/Debug-iphonesimulator/Cueloop.app"
+          xcrun simctl install "$phone" "$app"
+          xcrun simctl launch "$phone" dev.cueloop.ios
+          sleep 5
+          xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/Cueloop.png"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Cueloop-simulator.zip"
+      - name: Verify release archive without signing
+        run: xcodebuild -scheme Cueloop -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Cueloop.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cueloop-simulator
+          path: |
+            ${{ runner.temp }}/Cueloop-simulator.zip
+            ${{ runner.temp }}/Cueloop.png

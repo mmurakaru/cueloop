@@ -31,6 +31,7 @@ export async function start(setup) {
     ownerToken,
     setup: development?.handle,
     actors: [board],
+    agentConnected: () => Boolean(model()),
     renderPage: () =>
       html.replace(
         'data-agent="offline"',

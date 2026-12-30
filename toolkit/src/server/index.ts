@@ -44,6 +44,7 @@ export interface ServerOptions {
   ownerToken?: string;
   page?: string;
   renderPage?: () => string;
+  agentConnected?: () => boolean;
   setup?: import("node:http").RequestListener;
 }
 type Peer = { principal?: Principal; subscriptions: Set<string>; waits: Set<() => void> };
@@ -153,6 +154,9 @@ async function listen(options: ServerOptions, lock: DatabaseSync) {
     const caller = socket.data.principal;
 
     if (!caller) reject("unauthorized", "Sign in first");
+
+    if (method === "workspace.status")
+      return { connected: options.agentConnected?.() ?? !!(options.execute || options.agent) };
 
     if (method.startsWith("app.")) {
       if (!isOwner(caller)) reject("forbidden", "Only the owner can inspect app previews");
