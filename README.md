@@ -46,7 +46,7 @@ Run `docker compose down` from the same directory to stop the workspace. The nam
 
 ## Build a client
 
-The [toolkit guide](toolkit/README.md) covers Node.js, Docker, the CLI, MCP, agent setup and the [board example](toolkit/examples/board/). To build the package from the repository root, use Node.js 24.12 or later.
+The [toolkit guide](toolkit/README.md) covers Node.js, Docker, the CLI, MCP, agent setup and the [web app](apps/web/) and [native iOS app](apps/ios/). To build the package from the repository root, use Node.js 24.12 or later.
 
 ```sh
 cd toolkit

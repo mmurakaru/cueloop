@@ -30,7 +30,7 @@ Run `npm test` to install the packed toolkit in a temporary project and verify b
 
 ## Build your own client
 
-The browser SDK connects to a host. The server entry point registers actors and persists their state in SQLite. The sync entry point handles text updates. The Kundi entry point provides an agent executor for trusted hosts. The board command creates the [registered board](examples/board/actor.js) directly.
+The browser SDK connects to a host. The server entry point registers actors and persists their state in SQLite. The sync entry point handles text updates. The Kundi entry point provides an agent executor for trusted hosts. The board command creates the [registered board](../apps/web/actor.js) directly.
 
 ```js
 import { createCueloop } from "@90percent/cueloop";
@@ -94,7 +94,7 @@ Run these commands from the toolkit directory after `npm ci`.
 npm run storybook
 ```
 
-Open [Storybook](http://localhost:6006) to inspect the controls, session tree, composer, cards and panes. The workspace and stories use the same React Aria components in `examples/board/ui` and the same theme. The SDK and server imports work without React.
+Open [Storybook](http://localhost:6006) to inspect the controls, session tree, composer, cards and panes. The workspace and stories use the same React Aria components in `../apps/web/ui` and the same theme. The SDK and server imports work without React.
 
 ```sh
 npm run check-ui

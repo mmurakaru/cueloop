@@ -10,7 +10,7 @@ import {
   Split,
   Working,
   Cards,
-} from "../examples/board/ui";
+} from "../dist/web/ui";
 const meta = { title: "Workspace/Controls" } satisfies Meta;
 
 export default meta;

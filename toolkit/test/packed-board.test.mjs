@@ -27,7 +27,7 @@ test("a clean install opens a board and preserves a card across host restarts", 
   });
   await verifyInstallation(project);
   await cp(
-    join(project, "node_modules/@90percent/cueloop/examples/board"),
+    join(project, "node_modules/@90percent/cueloop/dist/web"),
     join(project, "board"),
     { recursive: true },
   );

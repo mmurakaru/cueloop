@@ -1,7 +1,15 @@
 import { build } from "esbuild";
-import { readFile, writeFile } from "node:fs/promises";
+import { cp, readFile, writeFile } from "node:fs/promises";
 
-const directory = "examples/board/";
+const directory = "dist/web/";
+await cp(new URL("../../apps/web/", import.meta.url), directory, {
+  recursive: true,
+  filter: (file) =>
+    file.endsWith("/web") ||
+    file.endsWith("/web/") ||
+    file.endsWith("/ui") ||
+    /\.(?:js|jsx|ts|tsx|css|html|woff2|txt|svg)$/.test(file),
+});
 
 async function asset(name, mediaType) {
   const data = await readFile(directory + name);

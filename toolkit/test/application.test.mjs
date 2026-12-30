@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { editApplication } from "../examples/board/application.js";
-import { workspaceAgent } from "../examples/board/priority.js";
+import { editApplication } from "../dist/web/application.js";
+import { workspaceAgent } from "../dist/web/priority.js";
 
 const source = "<html><style>body{color:blue}</style><body>hello aaa</body></html>";
 const snapshot = {

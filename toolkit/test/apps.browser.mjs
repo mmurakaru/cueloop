@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "@90percent/cueloop/server";
 import { createCueloop } from "@90percent/cueloop";
-import { workspaceAgent } from "../examples/board/priority.js";
-import { publishVersion } from "../examples/board/application.js";
+import { workspaceAgent } from "../dist/web/priority.js";
+import { publishVersion } from "../dist/web/application.js";
 
 const application = `<html><title>Reading list</title><body>
 <section>To read<div>Mountain trails</div><div id="card">River routes</div></section>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
-import { Composer } from "../examples/board/ui";
+import { Composer } from "../dist/web/ui";
 
 const meta = {
   component: Composer,

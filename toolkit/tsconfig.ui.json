@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["react", "node", "vite/client"]
   },
-  "include": ["examples/board/ui", "stories", ".storybook"]
+  "include": ["dist/web/ui", "stories", ".storybook"]
 }

@@ -1,10 +1,10 @@
 name: Toolkit
 on:
   pull_request:
-    paths: ["toolkit/**", ".github/workflows/toolkit.yml"]
+    paths: ["apps/web/**", "toolkit/**", ".github/workflows/toolkit.yml"]
   push:
     branches: [main]
-    paths: ["toolkit/**", ".github/workflows/toolkit.yml"]
+    paths: ["apps/web/**", "toolkit/**", ".github/workflows/toolkit.yml"]
 permissions:
   contents: read
 jobs:

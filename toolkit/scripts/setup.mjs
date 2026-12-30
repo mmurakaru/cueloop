@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { selection, modelList } from "../examples/board/setup-contract.js";
+import { selection, modelList } from "../dist/web/setup-contract.js";
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { readFile, rename, writeFile } from "node:fs/promises";
