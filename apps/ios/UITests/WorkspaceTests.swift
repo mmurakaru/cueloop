@@ -27,6 +27,14 @@ final class WorkspaceTests: XCTestCase {
         application.buttons["Connect"].tap()
         let create = application.buttons["create-chat"].firstMatch
         XCTAssertTrue(create.waitForExistence(timeout: 30))
+        // Password AutoFill can present after the workspace has already opened.
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let decline = system.buttons["Not Now"].firstMatch
+        if decline.waitForExistence(timeout: 8) {
+            decline.tap()
+        } else if application.buttons["Not Now"].firstMatch.exists {
+            application.buttons["Not Now"].firstMatch.tap()
+        }
         capture(application, "Library")
         create.tap()
         let composer = application.textFields["composer"].firstMatch
@@ -36,7 +44,7 @@ final class WorkspaceTests: XCTestCase {
         }
         capture(application, "Chat")
         composer.tap()
-        composer.typeText("Build a counter")
+        application.typeText("Build a counter")
         application.buttons["Send message"].tap()
         let counter = application.webViews.buttons["Count 0"].firstMatch
         guard counter.waitForExistence(timeout: 30) else {
@@ -47,7 +55,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(application.webViews.buttons["Count 1"].firstMatch.waitForExistence(timeout: 15))
         capture(application, "Counter")
         composer.tap()
-        composer.typeText("Make it red")
+        application.typeText("Make it red")
         application.buttons["Send message"].tap()
         guard application.staticTexts["Updated to version 2."].waitForExistence(timeout: 30) else {
             XCTFail("Missing update. " + application.debugDescription)
