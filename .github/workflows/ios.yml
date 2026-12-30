@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   native:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 25
     defaults:
       run:
@@ -41,6 +41,8 @@ jobs:
           xcrun simctl launch "$phone" dev.cueloop.ios
           sleep 5
           xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/Cueloop.png"
+          xcrun simctl terminate "$phone" dev.cueloop.ios
+          node Tests/host.mjs --simulator -scheme Cueloop -destination "platform=iOS Simulator,id=$phone" -derivedDataPath "$RUNNER_TEMP/Derived" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/UI.xcresult" test
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Cueloop-simulator.zip"
       - name: Verify release archive without signing
         run: xcodebuild -scheme Cueloop -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Cueloop.xcarchive" CODE_SIGNING_ALLOWED=NO archive

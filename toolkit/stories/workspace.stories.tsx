@@ -1,16 +1,7 @@
 import { expect, screen, waitFor } from "storybook/test";
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-  Action,
-  Choice,
-  Entry,
-  Sheet,
-  SessionTree,
-  Split,
-  Working,
-  Cards,
-} from "../dist/web/ui";
+import { Action, Choice, Entry, Sheet, SessionTree, Split, Working, Cards } from "../dist/web/ui";
 const meta = { title: "Workspace/Controls" } satisfies Meta;
 
 export default meta;

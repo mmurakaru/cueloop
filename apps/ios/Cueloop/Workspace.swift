@@ -39,7 +39,11 @@ import Combine
 
     func resume() async {
         guard connection == nil, !connecting else { return }
-        if let saved = login ?? Vault.read() { await connect(saved) }
+        if let saved = login ?? Vault.read() {
+            login = saved
+            address = saved.address
+            await connect(saved)
+        }
     }
 
     func connect(_ credential: Login, invite: Bool = false) async {

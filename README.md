@@ -44,9 +44,14 @@ Open [the workspace](http://127.0.0.1:4173) and paste the private owner key. Sen
 
 Run `docker compose down` from the same directory to stop the workspace. The named volumes retain workspace data and agent credentials.
 
+## Apps
+
+- [Web](apps/web/) runs with `pnpm run dev`.
+- [iPhone and iPad](apps/ios/) connect to the same workspace from a native SwiftUI app.
+
 ## Build a client
 
-The [toolkit guide](toolkit/README.md) covers Node.js, Docker, the CLI, MCP, agent setup and the [web app](apps/web/) and [native iOS app](apps/ios/). To build the package from the repository root, use Node.js 24.12 or later.
+The [toolkit guide](toolkit/README.md) covers Node.js, Docker, the CLI, MCP, agent setup, the [web app](apps/web/) and [native iOS app](apps/ios/). To build the package from the repository root, use Node.js 24.12 or later.
 
 ```sh
 cd toolkit

@@ -53,10 +53,11 @@ private struct ConnectView: View {
                     .onChange(of: invitation) { _, _ in secret = "" }
                     if !invitation {
                         TextField("https://workspace.example.com", text: $address)
-                            .textContentType(.URL).keyboardType(.URL)
+                            .accessibilityIdentifier("workspace-address").textContentType(.URL).keyboardType(.URL)
                             .padding().background(.background, in: RoundedRectangle(cornerRadius: 16))
                     }
                     SecureField(invitation ? "Invitation link" : "Workspace key", text: $secret)
+                        .accessibilityIdentifier("workspace-secret")
                         .padding().background(.background, in: RoundedRectangle(cornerRadius: 16))
                     Button {
                         let key = secret.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -337,6 +338,7 @@ private struct Composer: View {
                 }
                 TextField(isApp ? "Ask or edit this app…" : targetsAgent ? "Ask anything…" : "Message team…",
                           text: draft, axis: .vertical)
+                    .accessibilityIdentifier("composer")
                     .lineLimit(1...5).padding(.vertical, 11)
                     .disabled(workspace.busy.contains(item.id))
                 Button {

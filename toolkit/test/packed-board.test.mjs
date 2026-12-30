@@ -26,11 +26,9 @@ test("a clean install opens a board and preserves a card across host restarts", 
     cwd: project,
   });
   await verifyInstallation(project);
-  await cp(
-    join(project, "node_modules/@90percent/cueloop/dist/web"),
-    join(project, "board"),
-    { recursive: true },
-  );
+  await cp(join(project, "node_modules/@90percent/cueloop/dist/web"), join(project, "board"), {
+    recursive: true,
+  });
   const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   const libraries = ["react", "react-dom", "react-aria-components", "react-resizable-panels"].map(
     (name) => name + "@" + manifest.devDependencies[name],
