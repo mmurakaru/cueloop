@@ -50,10 +50,10 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
-    "@storybook/addon-a11y": "11.1.0",
-    "@storybook/addon-docs": "11.1.0",
-    "@storybook/addon-vitest": "11.1.0",
-    "@storybook/react-vite": "11.1.0",
+    "@storybook/addon-a11y": "11.1.2",
+    "@storybook/addon-docs": "11.1.2",
+    "@storybook/addon-vitest": "11.1.2",
+    "@storybook/react-vite": "11.1.2",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
@@ -65,8 +65,8 @@
     "react": "19.3.1",
     "react-aria-components": "1.23.0",
     "react-dom": "19.3.1",
-    "react-resizable-panels": "4.28.1",
-    "storybook": "11.1.0",
+    "react-resizable-panels": "4.28.2",
+    "storybook": "11.1.2",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2"
