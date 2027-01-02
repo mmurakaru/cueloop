@@ -1,5 +1,17 @@
 # @cueloop/daemon
 
+## 0.1.0-alpha.126
+
+### Patch Changes
+
+- [#807](https://github.com/mmurakaru/cueloop/pull/807) [`9e1e591`](https://github.com/mmurakaru/cueloop/commit/9e1e591354630ec953b2804dba255a6ed87f9f27) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update Effect to 4.2.2.
+
+- [#820](https://github.com/mmurakaru/cueloop/pull/820) [`a751806`](https://github.com/mmurakaru/cueloop/commit/a751806883fe1820d66a896c4df48c3b1d7b123b) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update Effect to 4.2.3.
+- Updated dependencies []:
+  - @cueloop/extension-api@0.1.0-alpha.126
+  - @cueloop/schema@0.1.0-alpha.126
+  - @cueloop/sync@0.1.0-alpha.126
+
 ## 0.1.0-alpha.125
 
 ### Patch Changes

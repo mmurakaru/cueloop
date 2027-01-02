@@ -1,5 +1,16 @@
 # @cueloop/pi
 
+## 0.1.0-alpha.126
+
+### Minor Changes
+
+- [#776](https://github.com/mmurakaru/cueloop/pull/776) [`ac14869`](https://github.com/mmurakaru/cueloop/commit/ac14869f819a6d845db4ffb0bcb26eec77e7d843) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Support pi 1.10. The minimum supported pi version is now 1.10.0.
+
+### Patch Changes
+
+- Updated dependencies [[`67610f0`](https://github.com/mmurakaru/cueloop/commit/67610f0bf18a7e2c81a1826ca3130e113cee6995), [`8bb4a71`](https://github.com/mmurakaru/cueloop/commit/8bb4a712431f02f965c7629edc0757ddddfc3810), [`a751806`](https://github.com/mmurakaru/cueloop/commit/a751806883fe1820d66a896c4df48c3b1d7b123b)]:
+  - @cueloop/adapters@0.1.0-alpha.126
+
 ## 0.1.0-alpha.125
 
 ### Patch Changes
