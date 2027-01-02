@@ -65,7 +65,7 @@ jobs:
                           subprocess.run(["sips", "-s", "format", "png", str(folder / item["exportedFileName"]), "--out", str(root / (title + ".png"))], check=True)
           PYTHON
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: Cueloop-simulator
