@@ -67,7 +67,7 @@
     "@types/node": "26.6.12",
     "@types/react": "^19.3.4",
     "cueloop": "workspace:*",
-    "effect": "^4.2.2",
+    "effect": "^4.2.3",
     "oxfmt": "^0.82.0",
     "oxlint": "1.99.0",
     "playwright": "1.66.1",
