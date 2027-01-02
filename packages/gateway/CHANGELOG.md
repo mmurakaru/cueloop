@@ -1,5 +1,17 @@
 # @cueloop/gateway
 
+## 0.1.0-alpha.126
+
+### Patch Changes
+
+- [#775](https://github.com/mmurakaru/cueloop/pull/775) [`0eac78e`](https://github.com/mmurakaru/cueloop/commit/0eac78e328e68b016ad4c32326f94d31d7fe471e) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update OpenTUI, TanStack Virtual and Puppeteer.
+
+- [#821](https://github.com/mmurakaru/cueloop/pull/821) [`a60c218`](https://github.com/mmurakaru/cueloop/commit/a60c21806ab0f9473527c75127bb016697cf2d6e) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update ssh2 to 2.0.0.
+- Updated dependencies [[`0eac78e`](https://github.com/mmurakaru/cueloop/commit/0eac78e328e68b016ad4c32326f94d31d7fe471e), [`1758b9d`](https://github.com/mmurakaru/cueloop/commit/1758b9d34cb8339f8d8640cfcca7c3fdd4d7cbf9), [`9e1e591`](https://github.com/mmurakaru/cueloop/commit/9e1e591354630ec953b2804dba255a6ed87f9f27), [`a751806`](https://github.com/mmurakaru/cueloop/commit/a751806883fe1820d66a896c4df48c3b1d7b123b), [`a60c218`](https://github.com/mmurakaru/cueloop/commit/a60c21806ab0f9473527c75127bb016697cf2d6e)]:
+  - @cueloop/client@0.1.0-alpha.126
+  - @cueloop/daemon@0.1.0-alpha.126
+  - @cueloop/schema@0.1.0-alpha.126
+
 ## 0.1.0-alpha.125
 
 ### Patch Changes

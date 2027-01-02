@@ -1,5 +1,19 @@
 # @cueloop/adapters
 
+## 0.1.0-alpha.126
+
+### Patch Changes
+
+- [#813](https://github.com/mmurakaru/cueloop/pull/813) [`67610f0`](https://github.com/mmurakaru/cueloop/commit/67610f0bf18a7e2c81a1826ca3130e113cee6995) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update Kundi to 0.1.0-beta.14.
+
+- [#814](https://github.com/mmurakaru/cueloop/pull/814) [`8bb4a71`](https://github.com/mmurakaru/cueloop/commit/8bb4a712431f02f965c7629edc0757ddddfc3810) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update the pi runtime packages to 1.11.0.
+
+- [#820](https://github.com/mmurakaru/cueloop/pull/820) [`a751806`](https://github.com/mmurakaru/cueloop/commit/a751806883fe1820d66a896c4df48c3b1d7b123b) Thanks [@mmurakaru](https://github.com/mmurakaru)! - Update the pi runtime packages to 1.12.0.
+- Updated dependencies [[`9e1e591`](https://github.com/mmurakaru/cueloop/commit/9e1e591354630ec953b2804dba255a6ed87f9f27), [`a751806`](https://github.com/mmurakaru/cueloop/commit/a751806883fe1820d66a896c4df48c3b1d7b123b)]:
+  - @cueloop/daemon@0.1.0-alpha.126
+  - @cueloop/schema@0.1.0-alpha.126
+  - @cueloop/sync@0.1.0-alpha.126
+
 ## 0.1.0-alpha.125
 
 ### Patch Changes
