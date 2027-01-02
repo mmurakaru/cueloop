@@ -73,7 +73,7 @@
     "playwright": "1.66.1",
     "postgres": "4.3.0",
     "react": "^19.3.1",
-    "ssh2": "^1.17.0",
+    "ssh2": "^2.0.0",
     "typescript": "^7.1.2",
     "valibot": "^1.6.0"
   },
